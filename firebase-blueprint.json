@@ -1,0 +1,753 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "User profile representation for customers booking services",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Customer full legal or display name",
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Customer contact email address",
+          "maxLength": 128
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer primary contact phone number",
+          "maxLength": 20
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer default service location address",
+          "maxLength": 256
+        },
+        "hasPassword": {
+          "type": "boolean",
+          "description": "Whether the customer has set a local or linked password"
+        },
+        "lat": {
+          "type": "number",
+          "description": "Customer saved service latitude coordinate"
+        },
+        "lng": {
+          "type": "number",
+          "description": "Customer saved service longitude coordinate"
+        },
+        "placeId": {
+          "type": "string",
+          "description": "Google Place ID for customer saved address",
+          "maxLength": 128
+        },
+        "suburb": {
+          "type": "string",
+          "description": "Resolved South African suburb or neighbourhood",
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "description": "Resolved city or municipality",
+          "maxLength": 120
+        },
+        "postalCode": {
+          "type": "string",
+          "description": "Resolved postal code",
+          "maxLength": 20
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 timestamp when location or profile was updated",
+          "maxLength": 60
+        },
+        "deletedConversations": {
+          "type": "object",
+          "description": "Per-business manual conversation deletion cutoff timestamps keyed by provider ID or normalized name"
+        }
+      },
+      "required": ["name", "email", "phone", "address"]
+    },
+    "BusinessProvider": {
+      "title": "BusinessProvider",
+      "description": "Registered local trade specialist or company",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Business trade display name",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Primary trade specialization category",
+          "enum": ["plumbing", "electrical", "cleaning", "handyman", "general", "gardening"]
+        },
+        "priceHour": {
+          "type": "number",
+          "description": "Hourly service fee rate (0 when priced upon completion)"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Business contact phone number",
+          "maxLength": 25
+        },
+        "email": {
+          "type": "string",
+          "description": "Business login and notification email",
+          "maxLength": 128
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Owner or technician principal full name",
+          "maxLength": 80
+        },
+        "isOffline": {
+          "type": "boolean",
+          "description": "Whether the provider is currently offline or available"
+        },
+        "isBusy": {
+          "type": "boolean",
+          "description": "Whether the provider is currently busy on an active job"
+        },
+        "lat": {
+          "type": "number",
+          "description": "Pinned business latitude coordinate"
+        },
+        "lng": {
+          "type": "number",
+          "description": "Pinned business longitude coordinate"
+        },
+        "address": {
+          "type": "string",
+          "description": "Business street address for dispatch and distance ETA calculation",
+          "maxLength": 300
+        },
+        "placeId": {
+          "type": "string",
+          "description": "Google Place ID for verified business address",
+          "maxLength": 128
+        },
+        "suburb": {
+          "type": "string",
+          "description": "Resolved South African suburb for the business location",
+          "maxLength": 120
+        },
+        "city": {
+          "type": "string",
+          "description": "Resolved city for the business location",
+          "maxLength": 120
+        },
+        "postalCode": {
+          "type": "string",
+          "description": "Resolved postal code for the business location",
+          "maxLength": 20
+        },
+        "approvalStatus": {
+          "type": "string",
+          "description": "Admin approval state for marketplace visibility",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "serviceRadiusKm": {
+          "type": "number",
+          "description": "Maximum dispatch service radius in kilometers"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "description": "Verified backend membership subscription state",
+          "enum": ["active", "pending", "failed", "cancelled", "inactive"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "Verified payment settlement state",
+          "enum": ["paid", "pending", "failed", "cancelled"]
+        },
+        "whopPaymentId": {
+          "type": "string",
+          "description": "Whop payment identifier verified via backend webhook",
+          "maxLength": 128
+        },
+        "whopMembershipId": {
+          "type": "string",
+          "description": "Whop membership identifier verified via backend webhook",
+          "maxLength": 128
+        },
+        "planId": {
+          "type": "string",
+          "description": "Whop plan identifier associated with provider membership",
+          "maxLength": 128
+        },
+        "planName": {
+          "type": "string",
+          "description": "Display name of active subscription plan",
+          "maxLength": 100
+        },
+        "planAmount": {
+          "type": "number",
+          "description": "Subscription plan charge amount"
+        },
+        "monthlyPrice": {
+          "type": "number",
+          "description": "Monthly subscription price"
+        },
+        "subscriptionCurrency": {
+          "type": "string",
+          "description": "ISO currency code for subscription pricing",
+          "maxLength": 10
+        },
+        "nextBillingDate": {
+          "type": "string",
+          "description": "ISO 8601 next billing renewal date",
+          "maxLength": 60
+        },
+        "subscriptionEndDate": {
+          "type": "string",
+          "description": "ISO 8601 effective end date after cancellation",
+          "maxLength": 60
+        },
+        "cancelAtPeriodEnd": {
+          "type": "boolean",
+          "description": "Whether subscription is set to cancel at period end"
+        },
+        "paidAt": {
+          "type": "string",
+          "description": "ISO 8601 timestamp when Whop payment was verified",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 timestamp of last server subscription update",
+          "maxLength": 60
+        },
+        "firebaseUid": {
+          "type": "string",
+          "description": "Firebase Auth UID associated with this provider",
+          "maxLength": 128
+        },
+        "hasBankingDetails": {
+          "type": "boolean",
+          "description": "Whether the business has registered confidential banking details for invoicing"
+        },
+        "bookingRestrictionPolicy": {
+          "type": "string",
+          "description": "Booking restriction policy for customers with overdue invoices",
+          "enum": ["payment_required", "arrangement_allowed", "no_restrictions"]
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "Business company logo URL or compressed data URL",
+          "maxLength": 350000
+        },
+        "profileImageUrl": {
+          "type": "string",
+          "description": "Business profile avatar URL or compressed data URL",
+          "maxLength": 350000
+        },
+        "notificationPrefs": {
+          "type": "object",
+          "description": "Business notification channel preferences"
+        }
+      },
+      "required": ["name", "category", "phone", "email", "ownerName", "isOffline"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Service appointment between a customer and a service provider",
+      "type": "object",
+      "properties": {
+        "serviceName": {
+          "type": "string",
+          "description": "Name or title of requested trade service",
+          "maxLength": 100
+        },
+        "providerName": {
+          "type": "string",
+          "description": "Assigned technician or trade company name",
+          "maxLength": 100
+        },
+        "priceHour": {
+          "type": "number",
+          "description": "Agreed hourly rate (0 when priced on completion)"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current lifecycle status of the dispatch job",
+          "enum": ["pending", "accepted", "en_route", "in_progress", "completed", "declined", "cancelled"]
+        },
+        "scheduledTime": {
+          "type": "string",
+          "description": "Date and time appointment string",
+          "maxLength": 100
+        },
+        "scheduledAt": {
+          "type": "string",
+          "description": "ISO 8601 scheduled appointment start date and time",
+          "maxLength": 60
+        },
+        "scheduledAtMs": {
+          "type": "number",
+          "description": "Scheduled start epoch milliseconds for start-time enforcement"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp for newest-first sorting",
+          "maxLength": 60
+        },
+        "address": {
+          "type": "string",
+          "description": "Destination street address for dispatch",
+          "maxLength": 256
+        },
+        "notes": {
+          "type": "string",
+          "description": "Client job description and special instructions",
+          "maxLength": 2000
+        },
+        "clientId": {
+          "type": "string",
+          "description": "User identifier who created the booking request"
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Customer display name for the booking",
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "description": "Customer email address for the booking",
+          "maxLength": 128
+        },
+        "clientPhone": {
+          "type": "string",
+          "description": "Customer contact phone number for the booking",
+          "maxLength": 30
+        },
+        "clientAddress": {
+          "type": "string",
+          "description": "Customer service address snapshot",
+          "maxLength": 300
+        },
+        "clientLat": {
+          "type": "number",
+          "description": "Pinned customer service latitude coordinate"
+        },
+        "clientLng": {
+          "type": "number",
+          "description": "Pinned customer service longitude coordinate"
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Business provider user identifier"
+        },
+        "providerLat": {
+          "type": "number",
+          "description": "Provider latitude snapshot at dispatch"
+        },
+        "providerLng": {
+          "type": "number",
+          "description": "Provider longitude snapshot at dispatch"
+        },
+        "etaMinutes": {
+          "type": "number",
+          "description": "Automatically calculated arrival minutes based on distance"
+        },
+        "completedAt": {
+          "type": "string",
+          "description": "Timestamp when service was completed"
+        },
+        "invoice": {
+          "type": "object",
+          "description": "Service billing invoice generated by business provider upon job completion"
+        }
+      },
+      "required": ["serviceName", "providerName", "priceHour", "status", "scheduledTime", "address", "notes", "clientId", "providerId"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time dispatch messaging log between customer and service technician",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "description": "Booking job identifier reference"
+        },
+        "text": {
+          "type": "string",
+          "description": "Message payload text content",
+          "maxLength": 1500
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display name of sender",
+          "maxLength": 100
+        },
+        "senderType": {
+          "type": "string",
+          "description": "Role of the sender",
+          "enum": ["client", "provider"]
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Formatted timestamp string"
+        },
+        "messageType": {
+          "type": "string",
+          "description": "Optional structured message type for invoices, payment proof, or arrangements",
+          "enum": ["text", "invoice", "payment_proof", "payment_verification", "arrangement_request", "arrangement_decision"]
+        },
+        "invoiceId": {
+          "type": "string",
+          "description": "Optional associated invoice identifier",
+          "maxLength": 128
+        },
+        "arrangementData": {
+          "type": "object",
+          "description": "Optional structured payment arrangement request or approval metadata"
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Registered sender identifier",
+          "maxLength": 128
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Associated business provider identifier",
+          "maxLength": 128
+        },
+        "providerName": {
+          "type": "string",
+          "description": "Associated business display name",
+          "maxLength": 120
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Associated customer identifier",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 message creation timestamp",
+          "maxLength": 60
+        }
+      },
+      "required": ["bookingId", "text", "senderName", "senderType", "timestamp"]
+    },
+    "ProviderReview": {
+      "title": "ProviderReview",
+      "description": "Verified star rating and customer review for a service provider",
+      "type": "object",
+      "properties": {
+        "providerId": {
+          "type": "string",
+          "description": "Reviewed business provider identifier",
+          "maxLength": 128
+        },
+        "providerName": {
+          "type": "string",
+          "description": "Reviewed business provider display name",
+          "maxLength": 120
+        },
+        "bookingId": {
+          "type": "string",
+          "description": "Optional associated booking identifier",
+          "maxLength": 128
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reviewer customer identifier",
+          "maxLength": 128
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Reviewer display name",
+          "maxLength": 100
+        },
+        "serviceName": {
+          "type": "string",
+          "description": "Service performed for the review",
+          "maxLength": 150
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5"
+        },
+        "comment": {
+          "type": "string",
+          "description": "Customer written review text",
+          "minLength": 3,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp",
+          "maxLength": 60
+        },
+        "verifiedBooking": {
+          "type": "boolean",
+          "description": "Whether the review comes from a completed booking"
+        }
+      },
+      "required": ["providerId", "providerName", "clientId", "clientName", "serviceName", "rating", "comment", "createdAt"]
+    },
+    "ContactInquiry": {
+      "title": "ContactInquiry",
+      "description": "Support or partnership inquiry submitted by a customer or business owner",
+      "type": "object",
+      "properties": {
+        "senderRole": {
+          "type": "string",
+          "description": "Whether the sender is a homeowner/user or a business owner",
+          "enum": ["user", "business"]
+        },
+        "name": {
+          "type": "string",
+          "description": "Sender full name",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Optional business name when submitted by a business owner",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "description": "Sender contact email address",
+          "maxLength": 128
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional contact phone number",
+          "maxLength": 30
+        },
+        "topic": {
+          "type": "string",
+          "description": "Inquiry subject or category",
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "description": "Message details from the user or business owner",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO 8601 creation timestamp",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "description": "Initial inquiry status",
+          "enum": ["new"]
+        }
+      },
+      "required": ["senderRole", "name", "email", "topic", "message", "createdAt", "status"]
+    },
+    "WhopPayment": {
+      "title": "WhopPayment",
+      "description": "Server-verified Whop payment and membership webhook record",
+      "type": "object",
+      "properties": {
+        "eventType": {
+          "type": "string",
+          "description": "Whop webhook event action or verification source",
+          "maxLength": 80
+        },
+        "paymentStatus": {
+          "type": "string",
+          "description": "Normalized payment outcome",
+          "enum": ["paid", "pending", "failed", "cancelled"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "description": "Normalized subscription state",
+          "enum": ["active", "pending", "failed", "cancelled", "inactive"]
+        },
+        "providerEmail": {
+          "type": "string",
+          "description": "Normalized provider email associated with checkout",
+          "maxLength": 128
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Associated provider document identifier",
+          "maxLength": 128
+        },
+        "firebaseUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the provider when available",
+          "maxLength": 128
+        },
+        "whopPaymentId": {
+          "type": "string",
+          "description": "Whop payment identifier",
+          "maxLength": 128
+        },
+        "whopMembershipId": {
+          "type": "string",
+          "description": "Whop membership identifier",
+          "maxLength": 128
+        },
+        "planId": {
+          "type": "string",
+          "description": "Whop plan identifier",
+          "maxLength": 128
+        },
+        "verifiedAt": {
+          "type": "string",
+          "description": "ISO 8601 server verification timestamp",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO 8601 last update timestamp",
+          "maxLength": 60
+        },
+        "nextBillingDate": {
+          "type": "string",
+          "description": "ISO 8601 next billing date",
+          "maxLength": 60
+        },
+        "subscriptionEndDate": {
+          "type": "string",
+          "description": "ISO 8601 effective end date after cancellation",
+          "maxLength": 60
+        },
+        "cancelAtPeriodEnd": {
+          "type": "boolean",
+          "description": "Whether subscription will terminate at period end"
+        }
+      },
+      "required": ["eventType", "paymentStatus", "subscriptionStatus", "providerEmail", "verifiedAt", "updatedAt"]
+    },
+    "ProviderBanking": {
+      "title": "ProviderBanking",
+      "description": "Confidential business banking details stored isolated from public provider listings",
+      "type": "object",
+      "properties": {
+        "providerId": { "type": "string", "maxLength": 128 },
+        "ownerEmail": { "type": "string", "maxLength": 128 },
+        "firebaseUid": { "type": "string", "maxLength": 128 },
+        "accountHolderName": { "type": "string", "maxLength": 120 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "accountNumber": { "type": "string", "maxLength": 40 },
+        "accountNumberMasked": { "type": "string", "maxLength": 40 },
+        "accountType": { "type": "string", "maxLength": 60 },
+        "branchCode": { "type": "string", "maxLength": 20 },
+        "paymentInstructions": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["providerId", "accountHolderName", "bankName", "accountNumber", "accountType", "branchCode", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Direct business-to-customer EFT invoice, proof of payment, verification, and payment arrangement record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "invoiceNumber": { "type": "string", "maxLength": 60 },
+        "paymentReference": { "type": "string", "maxLength": 80 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "providerId": { "type": "string", "maxLength": 128 },
+        "providerName": { "type": "string", "maxLength": 120 },
+        "providerEmail": { "type": "string", "maxLength": 128 },
+        "providerPhone": { "type": "string", "maxLength": 30 },
+        "providerAddress": { "type": "string", "maxLength": 300 },
+        "providerUid": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 120 },
+        "clientEmail": { "type": "string", "maxLength": 128 },
+        "clientPhone": { "type": "string", "maxLength": 30 },
+        "clientAddress": { "type": "string", "maxLength": 300 },
+        "serviceName": { "type": "string", "maxLength": 150 },
+        "serviceDescription": { "type": "string", "maxLength": 300 },
+        "pricingMode": { "type": "string", "enum": ["flat", "hourly"] },
+        "serviceChargeLabel": { "type": "string", "maxLength": 140 },
+        "hoursWorked": { "type": "number" },
+        "hourlyRate": { "type": "number" },
+        "laborTotal": { "type": "number" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "taxRate": { "type": "number" },
+        "tax": { "type": "number" },
+        "total": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "dueDate": { "type": "string", "maxLength": 60 },
+        "sentAt": { "type": "string", "maxLength": 60 },
+        "status": {
+          "type": "string",
+          "enum": ["unpaid", "overdue", "payment_submitted", "additional_proof_requested", "arrangement_approved", "paid", "void"]
+        },
+        "bankingSnapshot": { "type": "object" },
+        "proofOfPayment": { "type": "object" },
+        "paymentVerification": { "type": "object" },
+        "paymentArrangement": { "type": "object" },
+        "auditTrail": { "type": "array" },
+        "voidReason": { "type": "string", "maxLength": 400 },
+        "voidedAt": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "maxLength": 60 },
+        "paidAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "invoiceNumber", "paymentReference", "bookingId", "providerId", "total", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": {
+        "$ref": "#/entities/Client"
+      },
+      "description": "Private user account profile records and contact information"
+    },
+    "/providers/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/BusinessProvider"
+      },
+      "description": "Public verified trade service partners and technicians directory"
+    },
+    "/provider_banking/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/ProviderBanking"
+      },
+      "description": "Confidential banking details per registered business (owner/admin only)"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": {
+        "$ref": "#/entities/Invoice"
+      },
+      "description": "Direct business-to-customer invoices, payment proofs, verifications, and arrangements"
+    },
+    "/bookings/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/Booking"
+      },
+      "description": "Service dispatch appointments and job records"
+    },
+    "/chat_messages/{messageId}": {
+      "schema": {
+        "$ref": "#/entities/ChatMessage"
+      },
+      "description": "Dispatch conversation logs between clients and technicians"
+    },
+    "/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/ProviderReview"
+      },
+      "description": "Customer star ratings and written reviews for service providers"
+    },
+    "/contact_inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/ContactInquiry"
+      },
+      "description": "Contact messages submitted by users and business owners"
+    },
+    "/whop_payments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/WhopPayment"
+      },
+      "description": "Server-verified Whop payment and membership audit records"
+    }
+  }
+}

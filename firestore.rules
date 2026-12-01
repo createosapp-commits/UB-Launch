@@ -1,0 +1,512 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net - default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() && request.auth.token.email == 'zachmiles413@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. Client Profiles Rules (owner or admin only; prevents public enumeration of customer PII)
+    match /clients/{clientId} {
+      allow get: if (isSignedIn() && request.auth.uid == clientId) || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(clientId)
+        && ((isSignedIn() && request.auth.uid == clientId) || isAdmin())
+        && isValidClient(incoming());
+      allow delete: if isAdmin();
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll(['name', 'email', 'phone', 'address'])
+        && data.keys().hasOnly([
+          'name', 'email', 'phone', 'address', 'hasPassword',
+          'lat', 'lng', 'placeId', 'suburb', 'city', 'postalCode', 'updatedAt',
+          'deletedConversations'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 128
+        && data.phone is string && data.phone.size() <= 30
+        && data.address is string && data.address.size() <= 300
+        && (!('hasPassword' in data) || data.hasPassword is bool)
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 128))
+        && (!('suburb' in data) || (data.suburb is string && data.suburb.size() <= 120))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 120))
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 20))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
+        && (!('deletedConversations' in data) || (data.deletedConversations is map && data.deletedConversations.size() <= 100));
+    }
+
+    // 2. Business Providers Rules (publicly browseable directory; password fields strictly rejected;
+    //    subscription & payment activation fields are strictly server-only via backend webhook/Admin SDK)
+    match /providers/{providerId} {
+      allow get, list: if true;
+      allow create: if isValidId(providerId)
+        && isValidProvider(incoming())
+        && (isAdmin() || isUnprivilegedInitialSubscription(incoming()));
+      allow update: if isValidId(providerId)
+        && isValidProvider(incoming())
+        && (isAdmin() || !incoming().diff(existing()).affectedKeys().hasAny([
+          'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
+          'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
+          'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt'
+        ]));
+      allow delete: if isAdmin() || (isVerifiedEmail() && resource.data.email == request.auth.token.email);
+    }
+
+    function isUnprivilegedInitialSubscription(data) {
+      return (!('subscriptionStatus' in data) || data.subscriptionStatus in ['pending', 'inactive'])
+        && (!('paymentStatus' in data) || data.paymentStatus == 'pending')
+        && !('whopPaymentId' in data)
+        && !('whopMembershipId' in data)
+        && !('cancelAtPeriodEnd' in data)
+        && !('subscriptionEndDate' in data)
+        && !('paidAt' in data);
+    }
+
+    function isValidProvider(data) {
+      return data.keys().hasAll(['name', 'category', 'phone', 'email', 'ownerName', 'isOffline'])
+        && data.keys().hasOnly([
+          'id', 'name', 'category', 'rating', 'reviewsCount', 'priceHour', 'responseTime',
+          'phone', 'lat', 'lng', 'featured', 'email', 'ownerName', 'isOffline', 'isBusy',
+          'address', 'placeId', 'suburb', 'city', 'postalCode',
+          'approvalStatus', 'serviceRadiusKm', 'approvedAt',
+          'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId', 'planId',
+          'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
+          'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd',
+          'paidAt', 'updatedAt', 'firebaseUid', 'hasBankingDetails', 'bookingRestrictionPolicy',
+          'logoUrl', 'profileImageUrl', 'notificationPrefs'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 60
+        && (!('priceHour' in data) || (data.priceHour is number && data.priceHour >= 0 && data.priceHour <= 10000))
+        && (!('lat' in data) || (data.lat is number && data.lat >= -90 && data.lat <= 90))
+        && (!('lng' in data) || (data.lng is number && data.lng >= -180 && data.lng <= 180))
+        && data.phone is string && data.phone.size() <= 30
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 128
+        && data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 100
+        && data.isOffline is bool
+        && (!('isBusy' in data) || data.isBusy is bool)
+        && (!('featured' in data) || data.featured is bool)
+        && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
+        && (!('reviewsCount' in data) || (data.reviewsCount is number && data.reviewsCount >= 0))
+        && (!('approvalStatus' in data) || (data.approvalStatus in ['pending', 'approved', 'rejected']))
+        && (!('serviceRadiusKm' in data) || (data.serviceRadiusKm is number && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 200))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 300))
+        && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 128))
+        && (!('suburb' in data) || (data.suburb is string && data.suburb.size() <= 120))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 120))
+        && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 20))
+        && (!('subscriptionStatus' in data) || (data.subscriptionStatus in ['active', 'pending', 'failed', 'cancelled', 'inactive']))
+        && (!('paymentStatus' in data) || (data.paymentStatus in ['paid', 'pending', 'failed', 'cancelled']))
+        && (!('whopPaymentId' in data) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128))
+        && (!('whopMembershipId' in data) || (data.whopMembershipId is string && data.whopMembershipId.size() <= 128))
+        && (!('planId' in data) || (data.planId is string && data.planId.size() <= 128))
+        && (!('planName' in data) || (data.planName is string && data.planName.size() <= 100))
+        && (!('planAmount' in data) || (data.planAmount is number && data.planAmount >= 0))
+        && (!('monthlyPrice' in data) || (data.monthlyPrice is number && data.monthlyPrice >= 0))
+        && (!('subscriptionCurrency' in data) || (data.subscriptionCurrency is string && data.subscriptionCurrency.size() <= 10))
+        && (!('nextBillingDate' in data) || (data.nextBillingDate is string && data.nextBillingDate.size() <= 60))
+        && (!('subscriptionEndDate' in data) || (data.subscriptionEndDate is string && data.subscriptionEndDate.size() <= 60))
+        && (!('cancelAtPeriodEnd' in data) || data.cancelAtPeriodEnd is bool)
+        && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 60))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
+        && (!('firebaseUid' in data) || (data.firebaseUid is string && data.firebaseUid.size() <= 128))
+        && (!('hasBankingDetails' in data) || data.hasBankingDetails is bool)
+        && (!('bookingRestrictionPolicy' in data) || (data.bookingRestrictionPolicy in ['payment_required', 'arrangement_allowed', 'no_restrictions']))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 350000))
+        && (!('profileImageUrl' in data) || (data.profileImageUrl is string && data.profileImageUrl.size() <= 350000))
+        && (!('notificationPrefs' in data) || (data.notificationPrefs is map && data.notificationPrefs.size() <= 12));
+    }
+
+    // 3. Service Bookings Rules (supports guest + signed-in bookings; server-time enforced start-job lock)
+    match /bookings/{bookingId} {
+      allow get, list: if true;
+      allow create: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().status == 'pending'
+        && canStartBookingNow(incoming());
+      allow update: if isValidId(bookingId)
+        && isValidBooking(incoming())
+        && canStartBookingNow(incoming())
+        && canStartBookingFromExisting(existing(), incoming());
+      allow delete: if isAdmin();
+    }
+
+    function canStartBookingNow(data) {
+      return data.status != 'in_progress'
+        || !('scheduledAtMs' in data)
+        || !(data.scheduledAtMs is number)
+        || data.scheduledAtMs <= 0
+        || request.time.toMillis() >= data.scheduledAtMs
+        || isAdmin();
+    }
+
+    function canStartBookingFromExisting(prev, next) {
+      return next.status != 'in_progress'
+        || !('scheduledAtMs' in prev)
+        || !(prev.scheduledAtMs is number)
+        || prev.scheduledAtMs <= 0
+        || request.time.toMillis() >= prev.scheduledAtMs
+        || isAdmin();
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['serviceName', 'providerName', 'priceHour', 'status', 'scheduledTime', 'address', 'notes'])
+        && data.keys().hasOnly([
+          'serviceName', 'providerName', 'providerPhone', 'priceHour', 'status', 'scheduledTime',
+          'scheduledAt', 'scheduledAtMs', 'createdAt',
+          'address', 'notes', 'clientId', 'providerId', 'clientName', 'clientEmail',
+          'clientPhone', 'clientAddress', 'clientLat', 'clientLng', 'providerLat', 'providerLng',
+          'etaMinutes', 'completedAt', 'clientNotifiedOfCompletion',
+          'invoice', 'reviewSubmitted', 'reviewRating'
+        ])
+        && data.serviceName is string && data.serviceName.size() > 0 && data.serviceName.size() <= 150
+        && data.providerName is string && data.providerName.size() > 0 && data.providerName.size() <= 150
+        && data.priceHour is number && data.priceHour >= 0
+        && data.status is string && (data.status in ['pending', 'accepted', 'en_route', 'in_progress', 'completed', 'declined', 'cancelled'])
+        && data.scheduledTime is string && data.scheduledTime.size() > 0 && data.scheduledTime.size() <= 120
+        && (!('scheduledAt' in data) || (data.scheduledAt is string && data.scheduledAt.size() <= 60))
+        && (!('scheduledAtMs' in data) || (data.scheduledAtMs is number && data.scheduledAtMs >= 0))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60))
+        && data.address is string && data.address.size() > 0 && data.address.size() <= 300
+        && data.notes is string && data.notes.size() <= 3000
+        && (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 128))
+        && (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 30))
+        && (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 120))
+        && (!('clientLat' in data) || (data.clientLat is number && data.clientLat >= -90 && data.clientLat <= 90))
+        && (!('clientLng' in data) || (data.clientLng is number && data.clientLng >= -180 && data.clientLng <= 180))
+        && (!('providerLat' in data) || (data.providerLat is number && data.providerLat >= -90 && data.providerLat <= 90))
+        && (!('providerLng' in data) || (data.providerLng is number && data.providerLng >= -180 && data.providerLng <= 180));
+    }
+
+    // 4. Chat Messages Security Block
+    match /chat_messages/{messageId} {
+      allow get, list: if true;
+      allow create: if isValidId(messageId) && isValidMessage(incoming());
+      allow update, delete: if false;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['bookingId', 'text', 'senderName', 'senderType', 'timestamp'])
+        && data.keys().hasOnly([
+          'bookingId', 'text', 'senderName', 'senderType', 'timestamp',
+          'messageType', 'invoiceId', 'arrangementData',
+          'senderId', 'providerId', 'providerName', 'clientId', 'createdAt'
+        ])
+        && data.bookingId is string && data.bookingId.size() > 0 && data.bookingId.size() <= 128
+        && data.text is string && data.text.size() > 0 && data.text.size() <= 2000
+        && data.senderName is string && data.senderName.size() > 0 && data.senderName.size() <= 120
+        && data.senderType is string && (data.senderType == 'client' || data.senderType == 'provider')
+        && (!('messageType' in data) || (data.messageType in ['text', 'invoice', 'payment_proof', 'payment_verification', 'arrangement_request', 'arrangement_decision']))
+        && (!('invoiceId' in data) || (data.invoiceId is string && data.invoiceId.size() <= 128))
+        && (!('arrangementData' in data) || data.arrangementData is map)
+        && (!('senderId' in data) || (data.senderId is string && data.senderId.size() <= 128))
+        && (!('providerId' in data) || (data.providerId is string && data.providerId.size() <= 128))
+        && (!('providerName' in data) || (data.providerName is string && data.providerName.size() <= 120))
+        && (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60));
+    }
+
+    // 5. Provider Star Ratings & Customer Reviews
+    match /reviews/{reviewId} {
+      allow get, list: if true;
+      allow create: if isValidId(reviewId) && isValidReview(incoming());
+      allow update, delete: if false;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['providerId', 'providerName', 'clientId', 'clientName', 'serviceName', 'rating', 'comment', 'createdAt'])
+        && data.keys().hasOnly(['providerId', 'providerName', 'bookingId', 'clientId', 'clientName', 'serviceName', 'rating', 'comment', 'createdAt', 'verifiedBooking'])
+        && data.providerId is string && data.providerId.size() > 0 && data.providerId.size() <= 128
+        && data.providerName is string && data.providerName.size() > 0 && data.providerName.size() <= 120
+        && data.clientId is string && data.clientId.size() > 0 && data.clientId.size() <= 128
+        && data.clientName is string && data.clientName.size() > 0 && data.clientName.size() <= 100
+        && data.serviceName is string && data.serviceName.size() > 0 && data.serviceName.size() <= 150
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 1000
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 60
+        && (!('bookingId' in data) || (data.bookingId is string && data.bookingId.size() <= 128))
+        && (!('verifiedBooking' in data) || (data.verifiedBooking is bool));
+    }
+
+    // 6. Contact Us Inquiries (write-only from public landing page, admin-only reads)
+    match /contact_inquiries/{inquiryId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(inquiryId) && isValidContactInquiry(incoming());
+      allow update, delete: if false;
+    }
+
+    function isValidContactInquiry(data) {
+      return data.keys().hasAll(['senderRole', 'name', 'email', 'topic', 'message', 'createdAt', 'status'])
+        && data.keys().hasOnly(['senderRole', 'name', 'businessName', 'email', 'phone', 'topic', 'message', 'createdAt', 'status'])
+        && data.senderRole is string && (data.senderRole == 'user' || data.senderRole == 'business')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 128
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 60
+        && data.status is string && data.status == 'new'
+        && (!('businessName' in data) || (data.businessName is string && data.businessName.size() <= 120))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30));
+    }
+
+    // 7. Verified Whop Payment Records (100% server-only writes via Admin SDK webhook; readable only by owner provider or admin)
+    match /whop_payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isVerifiedEmail() && resource.data.providerEmail == request.auth.token.email));
+      allow list: if isAdmin() || (isVerifiedEmail() && resource.data.providerEmail == request.auth.token.email);
+      allow create, update, delete: if false;
+    }
+
+    // 8. Confidential Business Banking Details (strictly owner or admin; never exposed publicly)
+    function isProviderDocOwner(providerId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/providers/$(providerId))
+        && (
+          get(/databases/$(database)/documents/providers/$(providerId)).data.firebaseUid == request.auth.uid ||
+          (isVerifiedEmail() && get(/databases/$(database)/documents/providers/$(providerId)).data.email == request.auth.token.email)
+        );
+    }
+
+    match /provider_banking/{providerId} {
+      allow get: if isValidId(providerId) && (
+        isAdmin() ||
+        (resource != null && (
+          (isSignedIn() && resource.data.firebaseUid == request.auth.uid) ||
+          (isVerifiedEmail() && resource.data.ownerEmail == request.auth.token.email)
+        )) ||
+        (resource == null && isProviderDocOwner(providerId))
+      );
+      allow list: if isAdmin();
+      allow create: if isValidId(providerId) && isSignedIn() && isValidProviderBanking(incoming()) && (
+        isAdmin() ||
+        (
+          incoming().providerId == providerId &&
+          incoming().firebaseUid == request.auth.uid &&
+          (!('ownerEmail' in incoming()) || !isVerifiedEmail() || incoming().ownerEmail == request.auth.token.email) &&
+          isProviderDocOwner(providerId)
+        )
+      );
+      allow update: if isValidId(providerId) && isSignedIn() && isValidProviderBanking(incoming()) && (
+        isAdmin() ||
+        (
+          (
+            existing().firebaseUid == request.auth.uid ||
+            (isVerifiedEmail() && existing().ownerEmail == request.auth.token.email)
+          ) &&
+          incoming().providerId == existing().providerId &&
+          incoming().firebaseUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'ownerEmail', 'firebaseUid', 'accountHolderName', 'bankName',
+            'accountNumber', 'accountNumberMasked', 'accountType', 'branchCode',
+            'paymentInstructions', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    function isValidProviderBanking(data) {
+      return data.keys().hasAll(['providerId', 'accountHolderName', 'bankName', 'accountNumber', 'accountType', 'branchCode', 'updatedAt'])
+        && data.keys().hasOnly([
+          'providerId', 'ownerEmail', 'firebaseUid', 'accountHolderName',
+          'bankName', 'accountNumber', 'accountNumberMasked', 'accountType',
+          'branchCode', 'paymentInstructions', 'updatedAt'
+        ])
+        && data.providerId is string && data.providerId.size() > 0 && data.providerId.size() <= 128
+        && data.accountHolderName is string && data.accountHolderName.size() >= 2 && data.accountHolderName.size() <= 120
+        && data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 100
+        && data.accountNumber is string && data.accountNumber.size() >= 5 && data.accountNumber.size() <= 40
+        && data.accountType is string && data.accountType.size() >= 2 && data.accountType.size() <= 60
+        && data.branchCode is string && data.branchCode.size() >= 3 && data.branchCode.size() <= 20
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 60
+        && (!('ownerEmail' in data) || (data.ownerEmail is string && data.ownerEmail.size() <= 128))
+        && (!('firebaseUid' in data) || (data.firebaseUid is string && data.firebaseUid.size() <= 128))
+        && (!('accountNumberMasked' in data) || (data.accountNumberMasked is string && data.accountNumberMasked.size() <= 40))
+        && (!('paymentInstructions' in data) || (data.paymentInstructions is string && data.paymentInstructions.size() <= 500));
+    }
+
+    // 9. Direct Business-to-Customer Invoices (client SDK with strict RBAC, schema validation, terminal state locking, and action-based update tiers)
+    function isInvoiceProvider(invData) {
+      return isSignedIn() && (
+        ('providerUid' in invData && invData.providerUid is string && invData.providerUid == request.auth.uid) ||
+        (isVerifiedEmail() && 'providerEmail' in invData && invData.providerEmail is string && invData.providerEmail == request.auth.token.email)
+      );
+    }
+
+    function isInvoiceCustomer(invData) {
+      return isSignedIn() && (
+        ('clientId' in invData && invData.clientId is string && invData.clientId == request.auth.uid) ||
+        (isVerifiedEmail() && 'clientEmail' in invData && invData.clientEmail is string && invData.clientEmail == request.auth.token.email)
+      );
+    }
+
+    function isValidProofMap(proof) {
+      return proof is map
+        && proof.keys().hasAll(['fileName', 'fileType', 'submittedAt', 'submittedBy'])
+        && proof.keys().hasOnly([
+          'fileName', 'fileType', 'fileDataUrl', 'hasFile', 'message',
+          'submittedAt', 'submittedBy', 'verificationStatus', 'verificationNote'
+        ])
+        && proof.fileName is string && proof.fileName.size() > 0 && proof.fileName.size() <= 140
+        && proof.fileType is string && proof.fileType in ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'application/pdf']
+        && proof.submittedAt is string && proof.submittedAt.size() > 0 && proof.submittedAt.size() <= 60
+        && proof.submittedBy is string && proof.submittedBy.size() > 0 && proof.submittedBy.size() <= 120
+        && (!('fileDataUrl' in proof) || (proof.fileDataUrl is string && proof.fileDataUrl.size() <= 750000))
+        && (!('hasFile' in proof) || proof.hasFile is bool)
+        && (!('message' in proof) || (proof.message is string && proof.message.size() <= 500))
+        && (!('verificationStatus' in proof) || (proof.verificationStatus is string && proof.verificationStatus in ['pending', 'received', 'not_received', 'additional_proof_requested']))
+        && (!('verificationNote' in proof) || (proof.verificationNote is string && proof.verificationNote.size() <= 500));
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['id', 'invoiceNumber', 'paymentReference', 'bookingId', 'providerId', 'total', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'invoiceNumber', 'paymentReference', 'bookingId', 'providerId', 'providerUid',
+          'providerName', 'providerEmail', 'providerPhone', 'providerAddress',
+          'clientId', 'clientName', 'clientEmail', 'clientPhone', 'clientAddress',
+          'serviceName', 'serviceDescription', 'createdAt', 'updatedAt', 'dueDate', 'sentAt',
+          'pricingMode', 'serviceChargeLabel', 'hoursWorked', 'hourlyRate', 'laborTotal',
+          'items', 'subtotal', 'taxRate', 'tax', 'total', 'notes', 'status', 'paidAt',
+          'bankingSnapshot', 'proofOfPayment', 'paymentVerification', 'paymentArrangement',
+          'auditTrail', 'voidReason', 'voidedAt'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() > 0 && data.invoiceNumber.size() <= 60
+        && data.paymentReference is string && data.paymentReference.size() > 0 && data.paymentReference.size() <= 80
+        && data.bookingId is string && data.bookingId.size() > 0 && data.bookingId.size() <= 128
+        && data.providerId is string && data.providerId.size() > 0 && data.providerId.size() <= 128
+        && data.total is number && data.total >= 0
+        && data.status is string && data.status in ['unpaid', 'overdue', 'payment_submitted', 'additional_proof_requested', 'arrangement_approved', 'paid', 'void']
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 60
+        && (!('providerUid' in data) || (data.providerUid is string && data.providerUid.size() <= 128))
+        && (!('providerName' in data) || (data.providerName is string && data.providerName.size() <= 120))
+        && (!('providerEmail' in data) || (data.providerEmail is string && data.providerEmail.size() <= 128))
+        && (!('providerPhone' in data) || (data.providerPhone is string && data.providerPhone.size() <= 30))
+        && (!('providerAddress' in data) || (data.providerAddress is string && data.providerAddress.size() <= 300))
+        && (!('clientId' in data) || (data.clientId is string && data.clientId.size() <= 128))
+        && (!('clientName' in data) || (data.clientName is string && data.clientName.size() <= 120))
+        && (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 128))
+        && (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 30))
+        && (!('clientAddress' in data) || (data.clientAddress is string && data.clientAddress.size() <= 300))
+        && (!('serviceName' in data) || (data.serviceName is string && data.serviceName.size() <= 150))
+        && (!('serviceDescription' in data) || (data.serviceDescription is string && data.serviceDescription.size() <= 300))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 60))
+        && (!('sentAt' in data) || (data.sentAt is string && data.sentAt.size() <= 60))
+        && (!('pricingMode' in data) || (data.pricingMode is string && data.pricingMode in ['flat', 'hourly']))
+        && (!('serviceChargeLabel' in data) || (data.serviceChargeLabel is string && data.serviceChargeLabel.size() <= 140))
+        && (!('hoursWorked' in data) || (data.hoursWorked is number && data.hoursWorked >= 0))
+        && (!('hourlyRate' in data) || (data.hourlyRate is number && data.hourlyRate >= 0))
+        && (!('laborTotal' in data) || (data.laborTotal is number && data.laborTotal >= 0))
+        && (!('items' in data) || (data.items is list && data.items.size() <= 30))
+        && (!('subtotal' in data) || (data.subtotal is number && data.subtotal >= 0))
+        && (!('taxRate' in data) || (data.taxRate is number && data.taxRate >= 0 && data.taxRate <= 35))
+        && (!('tax' in data) || (data.tax is number && data.tax >= 0))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 60))
+        && (!('voidReason' in data) || (data.voidReason is string && data.voidReason.size() <= 400))
+        && (!('voidedAt' in data) || (data.voidedAt is string && data.voidedAt.size() <= 60))
+        && (!('bankingSnapshot' in data) || data.bankingSnapshot is map)
+        && (!('proofOfPayment' in data) || isValidProofMap(data.proofOfPayment))
+        && (!('paymentVerification' in data) || data.paymentVerification is map)
+        && (!('paymentArrangement' in data) || data.paymentArrangement is map)
+        && (!('auditTrail' in data) || (data.auditTrail is list && data.auditTrail.size() <= 50));
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isValidId(invoiceId) && (
+        isAdmin() ||
+        isInvoiceProvider(existing()) ||
+        isInvoiceCustomer(existing())
+      );
+      allow list: if isAdmin() ||
+        isInvoiceProvider(existing()) ||
+        isInvoiceCustomer(existing());
+      allow create: if isValidId(invoiceId) && isSignedIn() && isValidInvoice(incoming()) && (
+        isAdmin() ||
+        (
+          incoming().id == invoiceId &&
+          incoming().status == 'unpaid' &&
+          incoming().total > 0 &&
+          incoming().providerUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+          isProviderDocOwner(incoming().providerId)
+        )
+      );
+      allow update: if isValidId(invoiceId) && isSignedIn() && isValidInvoice(incoming()) && (
+        isAdmin() ||
+        (
+          existing().status != 'paid' &&
+          existing().status != 'void' &&
+          incoming().id == existing().id &&
+          incoming().bookingId == existing().bookingId &&
+          incoming().invoiceNumber == existing().invoiceNumber &&
+          incoming().paymentReference == existing().paymentReference &&
+          incoming().providerId == existing().providerId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            // Tier 1: Business owner edits, voids, verifies EFT payment, or approves/declines arrangement
+            (
+              isInvoiceProvider(existing()) &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'pricingMode', 'serviceChargeLabel', 'serviceDescription',
+                'hoursWorked', 'hourlyRate', 'laborTotal', 'items',
+                'subtotal', 'taxRate', 'tax', 'total', 'dueDate', 'notes',
+                'status', 'bankingSnapshot', 'updatedAt', 'auditTrail',
+                'voidReason', 'voidedAt', 'paidAt', 'paymentVerification',
+                'proofOfPayment', 'paymentArrangement'
+              ])
+            ) ||
+            // Tier 2a: Customer submits EFT proof of payment
+            (
+              isInvoiceCustomer(existing()) &&
+              incoming().status == 'payment_submitted' &&
+              'proofOfPayment' in incoming() &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'updatedAt', 'proofOfPayment', 'auditTrail'
+              ])
+            ) ||
+            // Tier 2b: Customer requests a payment arrangement without changing invoice status
+            (
+              isInvoiceCustomer(existing()) &&
+              incoming().status == existing().status &&
+              'paymentArrangement' in incoming() &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'updatedAt', 'paymentArrangement', 'auditTrail'
+              ])
+            )
+          )
+        )
+      );
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,447 @@
+1. COMPLETE COLOUR PALETTE
+1.1 Primary & Supporting Brand Colours
+Role	Token / Usage	HEX	RGB	RGBA / CSS Value
+Primary Brand Accent	--color-primary / --primary / --color-brand-purple / --ring	#8C78FF	rgb(140, 120, 255)	rgba(140, 120, 255, 1)
+Secondary Brand / Deep Violet	--color-brand-blue / --secondary	#6450FF	rgb(100, 80, 255)	rgba(100, 80, 255, 1)
+Brand Periwinkle (Light Tint)	--color-brand-periwinkle / --muted	#EDE8FF	rgb(237, 232, 255)	rgba(237, 232, 255, 1)
+Brand Lavender (Mid-Light)	--color-brand-lavender / --muted-foreground	#A596FF	rgb(165, 150, 255)	rgba(165, 150, 255, 1)
+Brand Indigo Tint (Glass Accent)	Used in GlassButton glassColor props	#4B47E5	rgb(75, 71, 229)	rgba(75, 71, 229, 0.12) / 0.1 / 0.08 / 0.05
+Electric Violet Tint (Glass Accent)	Used in dispatch action buttons	#6B3FF0	rgb(107, 63, 240)	rgba(107, 63, 240, 0.1)
+1.2 Neutral, Ink & Surface Colours
+Role	Token / Usage	HEX	RGB	RGBA
+Page Background (Light)	--background / --color-background	#FFFFFF	rgb(255, 255, 255)	rgba(255, 255, 255, 1)
+Primary Foreground (Near-Black Purple)	--foreground / --color-brand-nearblack	#1A1830	rgb(26, 24, 48)	rgba(26, 24, 48, 1)
+Muted Ink (Slate Lavender)	--text-muted / --color-brand-darkgray	#7C7A9E	rgb(124, 122, 158)	rgba(124, 122, 158, 1)
+Pure Black Ink / Solid Fill	text-black, bg-black	#000000	rgb(0, 0, 0)	rgba(0, 0, 0, 1)
+Pure White Ink / Card Fill	text-white, bg-white	#FFFFFF	rgb(255, 255, 255)	rgba(255, 255, 255, 1)
+Dark Midnight Violet (Cards & Footer)	Feature cards, Footer shell	#0E0D1F	rgb(14, 13, 31)	rgba(14, 13, 31, 1)
+Deep Purple-Black (Center Device / Icon Box)	Numbered step badges, central mockup frame	#1C1A36	rgb(28, 26, 54)	rgba(28, 26, 54, 1)
+Deep Purple-Black (Side Device Frame)	Secondary angled device frames	#16142A	rgb(22, 20, 42)	rgba(22, 20, 42, 0.95)
+Device Chassis Dark	Desktop/Mobile phone hardware bezels	#1C1C1E / #151516	rgb(28, 28, 30) / rgb(21, 21, 22)	—
+Device Bezel Trim / Side Buttons	Hardware border & physical buttons	#3A3A3C / #2D2D30 / #2D2D2D / #111111	—	—
+Near-Black High Contrast Text	Modal confirmation headings	#0A0A0A	rgb(10, 10, 10)	—
+Charcoal Body Text	Modal confirmation subtext	#2D2D2D	rgb(45, 45, 45)	rgba(45, 45, 45, 0.7) / 0.55
+Off-White Device Screen	Inside phone mockup frame	#FCFCFB	rgb(252, 252, 251)	—
+Device Lens Dot	Dynamic island camera ring	#080D1A	rgb(8, 13, 26)	—
+1.3 Glassmorphism, Surface & Overlay Colours
+Usage	CSS Value
+Surface 1 (--color-surface-1)	rgba(26, 24, 48, 0.02)
+Surface 2 (--color-surface-2)	rgba(26, 24, 48, 0.04)
+Surface 3 (--color-surface-3)	rgba(26, 24, 48, 0.06)
+Liquid Glass Default	rgba(255, 255, 255, 0.4) (liquid-glass-premium)
+Liquid Glass Hover	rgba(255, 255, 255, 0.55) (liquid-glass-hover:hover)
+White Translucent Overlays	rgba(255,255,255,0.95), rgba(255,255,255,0.9), rgba(255,255,255,0.85), rgba(255,255,255,0.8), rgba(255,255,255,0.65), rgba(255,255,255,0.55), rgba(255,255,255,0.45), rgba(255,255,255,0.4), rgba(255,255,255,0.2), rgba(255,255,255,0.15), rgba(255,255,255,0.1), rgba(255,255,255,0.05), rgba(255,255,255,0.04)
+Modal Backdrop Overlays	rgba(0, 0, 0, 0.6) (bg-black/60) and rgba(0, 0, 0, 0.5) (bg-black/50)
+Neutral Glass Button Lens Fallback	oklch(from var(--foreground) l c h / 5%)
+Periwinkle / Purple Soft Tints	rgba(237, 232, 255, 0.2) (bg-[#EDE8FF]/20), rgba(237, 232, 255, 0.15) (bg-[#EDE8FF]/15), rgba(140, 120, 255, 0.1) (bg-[#8C78FF]/10), rgba(140, 120, 255, 0.05) (bg-[#8C78FF]/5)
+1.4 Gradient Colours & Directions
+Element	Exact CSS Gradient
+Hero / Main Showcase Surface (.landing-main-bg & Platform Section)	linear-gradient(135deg, #6450FF 0%, #8C78FF 50%, #A596FF 100%)
+Summary Card Surface	bg-gradient-to-br from-white to-[#EDE8FF]/10 (135deg, #FFFFFF → rgba(237, 232, 255, 0.10))
+Device Screen Glass Glare	linear-gradient(120deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 30%, transparent 60%)
+Hardware Side Button Gradient	bg-gradient-to-r from-[#111] to-[#2d2d2d] / bg-gradient-to-l from-[#111] to-[#2d2d2d]
+1.5 Border & Divider Colours
+Usage	Value
+Soft Border (--color-border-soft / --border)	rgba(26, 24, 48, 0.08)
+Medium Border (--color-border-medium)	rgba(26, 24, 48, 0.15)
+Liquid Glass Border	rgba(255, 255, 255, 0.4) (hover: rgba(255, 255, 255, 0.65))
+Light-Mode Black Alpha Borders	rgba(0, 0, 0, 0.05) (border-black/5), rgba(0, 0, 0, 0.10) (border-black/10), rgba(0, 0, 0, 0.15) (border-black/15), rgba(0, 0, 0, 0.20) (border-black/20), rgba(0, 0, 0, 0.25) (border-black/25)
+Dark-Surface White Alpha Borders	rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.20), rgba(255, 255, 255, 0.30)
+Brand Purple Borders	#8C78FF, rgba(140, 120, 255, 0.4), rgba(140, 120, 255, 0.3), rgba(140, 120, 255, 0.25), rgba(140, 120, 255, 0.2), rgba(140, 120, 255, 0.15), rgba(140, 120, 255, 0.1), rgba(165, 150, 255, 0.4), rgba(165, 150, 255, 0.3), rgba(100, 80, 255, 0.25)
+1.6 Button Colours (Default, Hover & Active States)
+Button Style	Background	Text	Border	Hover / Active
+Primary Dark Pill / CTA	#000000 (bg-black)	#FFFFFF (text-white)	None (border-none)	Hover: rgba(0,0,0,0.9) or #8C78FF; Active: scale-[0.98]
+Primary White CTA (On Purple Gradient)	#FFFFFF (bg-white)	#000000 (text-black) or #6450FF	None	Hover: rgba(255,255,255,0.9); Active: scale-[0.98] or scale-95
+.btn-premium-primary	#FFFFFF	#000000	None	Hover: scale(1.03), glow 0 0 32px rgba(255,255,255,0.18); Active: scale(0.98)
+.btn-premium-glass	rgba(26, 24, 48, 0.02)	Inherited	1px solid rgba(26, 24, 48, 0.08)	Hover: bg rgba(26, 24, 48, 0.04), border rgba(26, 24, 48, 0.15)
+Liquid Glass Button (GlassButton)	Custom glassColor (e.g., rgba(75,71,229,0.12), rgba(140,120,255,0.12), rgba(16,185,129,0.1), rgba(239,68,68,0.1)) or oklch(from var(--foreground) l c h / 5%)	#000000, #8C78FF, #6450FF, or semantic color	Optional #8C78FF]/30	Hover: scale(1.03) + border #8C78FF; Active: scale(0.96)
+Secondary Outline Back Button	transparent	rgba(0,0,0,0.6)	1px solid rgba(0,0,0,0.1)	Hover: text-black, bg-black/[0.03], scale-105; Active: scale-95
+Disabled Button State	#E5E7EB (bg-gray-200)	#9CA3AF (text-gray-400)	border-none	opacity-50 / cursor-not-allowed
+1.7 Input Field & Dropdown Colours
+Context	Default BG	Focus BG	Default Border	Focus Border	Text / Placeholder
+Hero / Dark-Surface Glass Input	rgba(255,255,255,0.05) (liquid-glass-premium)	rgba(255,255,255,0.10)	rgba(255,255,255,0.20)	rgba(255,255,255,0.40)	Text #FFFFFF, Placeholder rgba(255,255,255,0.60) / 0.50
+Modal / Light Surface Input	rgba(0,0,0,0.025) (bg-black/[0.025])	#FFFFFF (focus:bg-white)	rgba(0,0,0,0.10)	#8C78FF	Text #000000, Placeholder rgba(0,0,0,0.30)
+Drawer / Dashboard Input & Select	#F9FAFB (bg-gray-50)	#FFFFFF (focus:bg-white)	rgba(0,0,0,0.05) or 0.10	rgba(0,0,0,0.10) / #000000 / #8C78FF	Text #000000, Placeholder rgba(0,0,0,0.30) / 0.35
+Read-Only / Disabled Input	#F9FAFB (bg-gray-50)	—	rgba(0,0,0,0.05)	—	Text rgba(0,0,0,0.50)
+Autocomplete Dropdown Container	#FFFFFF or rgba(255,255,255,0.95)	—	rgba(0,0,0,0.10)	—	Hover item: bg-black text-white (icon shifts from #8C78FF to #FFFFFF)
+1.8 Semantic, Status, Map & Icon Colours
+State / Meaning	Background	Text	Border / Indicator
+Success / Verified / Online	#10B981 (rgba(16,185,129,0.2) / 0.12 / 0.1 / 0.05), bg-emerald-50, bg-emerald-100, bg-[#EDE8FF]/20	#10B981, text-emerald-600, text-emerald-700, text-emerald-800, text-emerald-900	border-emerald-200, border-emerald-500/20, border-[#10B981]/45
+Warning / Busy / Pending / Sandbox	bg-amber-50, bg-amber-100, bg-amber-500/10, rgba(245,158,11,0.15)	text-amber-500, text-amber-600, text-amber-700, text-amber-800, text-amber-950	border-amber-200, border-amber-300, border-amber-500/20
+Error / Destructive / Danger	bg-red-50, bg-red-50/90, bg-red-100, bg-red-600, rgba(239,68,68,0.1)	text-red-500, text-red-600, text-red-700, text-red-900, --destructive: oklch(0.577 0.245 27.325)	border-red-100, border-red-200, border-red-500/20
+Accepted / Info / GPS Pulse	bg-blue-50, bg-blue-500, bg-blue-600, bg-blue-500/20	text-blue-700	border-blue-200
+Preferred Badge	bg-orange-50 or bg-[#8C78FF]/10	text-orange-700 or #8C78FF	border-orange-200
+Inactive / Offline State	bg-stone-50, bg-stone-100, bg-stone-400, bg-stone-600	text-stone-500, text-stone-700	border-stone-200, border-stone-300, grayscale opacity-60
+Selected Tab / Active Nav Icon	#000000 (bg-black)	#FFFFFF (text-white)	—
+Inactive Nav Icon	transparent (Hover: rgba(0,0,0,0.05))	rgba(0,0,0,0.40) (Hover: #000000)	—
+Custom Clay Map Palette	Land #EAECE5 / #EEF1ED, Parks #C9F2D0 (label #2C5E3B), POI #E0E3DA, Water #9FDCFA / #BDE6FB (label #3B7FA1), Roads #FFFFFF, Highways #FFDA88 / #F9CC56, Map Labels #333333, #444444, #555555, #757575, #777777, #9E9E9E, #4A76A8	—	—
+1.9 Dark Mode Token Set (.dark in src/index.css)
+--background: oklch(0.145 0 0) | --foreground: oklch(0.985 0 0)
+--card / --popover / --sidebar: oklch(0.205 0 0)
+--primary: oklch(0.922 0 0) | --primary-foreground: oklch(0.205 0 0)
+--secondary / --muted / --accent: oklch(0.269 0 0) | --muted-foreground: oklch(0.708 0 0)
+--destructive: oklch(0.704 0.191 22.216)
+--border / --sidebar-border: oklch(1 0 0 / 10%) | --input: oklch(1 0 0 / 15%)
+--ring / --sidebar-ring: oklch(0.556 0 0)
+--sidebar-primary: oklch(0.488 0.243 264.376)
+2. TYPOGRAPHY AND FONTS
+2.1 Font Families & External Imports
+Primary Sans & Heading Font: "Inter", ui-sans-serif, system-ui, sans-serif (imported via Google Fonts in src/index.css: @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');).
+Secondary / Variable Font Import: @import "@fontsource-variable/geist"; (loaded in src/index.css via package.json dependency @fontsource-variable/geist).
+Accent Display Quotes / Monospace: font-serif (system serif for oversized editorial quotation marks “ ”) and font-mono (system monospace for IDs, coordinates, timestamps, and rate hints).
+Theme Aliases: --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif; and --font-heading: "Inter", sans-serif; (with antialiased body smoothing).
+2.2 Typographic Scale, Weights, Line Heights & Letter Spacing
+Element	Font Classes	Approximate Size	Weight	Tracking (Letter Spacing)	Line Height
+Footer Display Words	text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black uppercase font-heading	48px → 96px	900	tracking-tighter (-0.05em)	leading-none (1)
+Hero H1	text-5xl md:text-7xl font-extrabold font-heading	48px → 72px	800	tracking-tighter (-0.05em)	leading-[1.1]
+Editorial Quote H2	text-2xl sm:text-3xl md:text-5xl lg:text-4xl font-black uppercase font-heading	24px → 48px → 36px	900	tracking-tight (-0.025em)	leading-tight (1.25)
+Section H2	text-3xl sm:text-4xl md:text-5xl font-black uppercase / text-3xl font-bold	30px → 48px	700–900	tracking-tight	leading-tight
+Drawer / Modal H2 & H3	text-xl / text-2xl font-black font-heading	20px–24px	900	tracking-tight	leading-tight
+KPI Metric Value	text-3xl font-black	30px	900	Default	Default
+Hero Lead Paragraph	text-xl font-medium	20px	500	Default	leading-relaxed (1.625)
+Body Copy / Descriptions	text-sm sm:text-base / text-xs	12px–16px	400–500	Default	leading-relaxed / leading-normal
+Navbar Brand Title	text-base sm:text-2xl font-bold font-heading	16px → 24px	700	tracking-tight	Default
+Primary CTA / Pill Buttons	text-[10px] sm:text-xs font-black uppercase	10px–12px	800–900	tracking-widest (0.1em)	Default
+GlassButton Variants	text-sm (sm), text-base (default), text-lg (lg), font-medium	14px–18px	500	tracking-tight	Default
+Form Inputs	text-xs / text-sm / text-base font-normal or font-semibold	12px–16px	400–600	Default	Default
+Form Labels / Eyebrows	text-[9px] / text-[10px] font-black uppercase	9px–10px	700–900	tracking-widest / tracking-[0.2em]	Default
+Micro Badges / Tooltips / Map Pins	text-[7.5px] / text-[8px] / text-[9px] / text-[10px] font-black	7.5px–10px	700–900	tracking-wider / tracking-widest	leading-tight
+2.3 Text Opacity & Placeholder Hierarchy
+On White / Light Surfaces: Primary #000000 / #1A1830, Secondary text-black/70 (0.7) & text-black/60 (0.6), Sub-labels text-black/50 (0.5) & text-black/45 (0.45), Muted metadata text-black/40 (0.4), Icons/Hints text-black/35 (0.35), Placeholders placeholder:text-black/30 (0.3) or placeholder:text-black/35 (0.35).
+On Purple Gradient / Dark Violet Surfaces: Primary #FFFFFF, Body text-white/85 (0.85) & text-white/80 (0.8), Secondary text-white/70 (0.7), Muted/Back links text-white/60 (0.6) & text-white/55 (0.55), Copyright text-white/50 (0.5), Decorative quote marks text-white/30 (0.3), Placeholders placeholder:text-white/60 (0.6) & placeholder:text-white/50 (0.5).
+3. WEBSITE BACKGROUNDS AND VISUAL EFFECTS
+Main Page Canvas: Solid #FFFFFF (bg-background text-foreground antialiased).
+Primary Showcase & Secondary Feature Containers (.landing-main-bg):
+background: linear-gradient(135deg, #6450FF 0%, #8C78FF 50%, #A596FF 100%);
+Ambient background glow orbs: bg-white/10 rounded-full blur-[140px] (500px × 500px) and bg-white/5 rounded-full blur-[120px] (320px × 320px / 384px × 384px) with pointer-events-none.
+Dark Editorial Containers (Step Cards & Footer):
+Background #0E0D1F with border-[#8C78FF]/15 and ambient white glow blobs (w-96 h-96 bg-white/5 rounded-full blur-[120px]).
+Glassmorphism & Liquid Glass Effects:
+.glass: background-color: rgba(26,24,48,0.02); backdrop-filter: blur(12px); border: 1px solid rgba(26,24,48,0.08); box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+.glass-card: Same surface with backdrop-filter: blur(24px); border-radius: 2rem;
+.liquid-glass-premium: background-color: rgba(255, 255, 255, 0.4); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255, 255, 255, 0.4); plus multi-layered specular inset/drop shadows.
+SVG Displacement Refraction (.btn-liquid-lens): Uses an inline SVG <filter> with <feGaussianBlur stdDeviation="0.01"> + <feDisplacementMap scale="0.5"> applied inside backdrop-filter: blur(8px) url(#liquid-glass-<id>) saturate(150%); on an isolated -z-10 span to prevent text ghosting.
+Shadows & Glows:
+Hardware Frame Shadows: shadow-[0_35px_80px_-15px_rgba(0,0,0,0.85),_0_0_50px_rgba(140,120,255,0.1)] (desktop) and shadow-[0_30px_70px_-15px_rgba(0,0,0,0.8),_0_0_50px_rgba(140,120,255,0.08)] (mobile).
+Center Angled Device Shadow: shadow-[0_25px_60px_rgba(0,0,0,0.8)].
+Large Modal Shadows: shadow-[0_50px_100px_rgba(0,0,0,0.15)] and shadow-[0_40px_90px_rgba(0,0,0,0.25)].
+Toast / Card Shadows: shadow-[0_20px_50px_rgba(0,0,0,0.12)], shadow-[0_8px_24px_rgba(0,0,0,0.03)], shadow-[0_4px_12px_rgba(0,0,0,0.06)].
+Brand Violet Button Glow: shadow-[0_10px_30px_rgba(75,71,229,0.05)], shadow-[0_10px_30px_rgba(140,120,255,0.05)].
+Border Radius Scale:
+Base --radius: 1rem (16px) with derived --radius-sm (0.6rem), --radius-md (0.8rem), --radius-lg (1rem), --radius-xl (1.4rem), --radius-2xl (1.8rem), --radius-3xl (2.2rem), --radius-4xl (2.6rem).
+Component Radii: rounded-full (pills, navbars, avatars, pins), rounded-[52px] / rounded-[48px] / rounded-[42px] / rounded-[38px] (device mockups), rounded-[2.5rem] (40px, hero/footer/drawers/modals), rounded-[2rem] (32px), rounded-3xl (24px), rounded-2xl (16px), rounded-xl (12px).
+4. COMPONENT DESIGN SYSTEM
+Component	Dimensions & Spacing	Border, Radius & Surface	Visual Details & Hover States
+Floating Top Navbar	fixed top-4 sm:top-6, max-w-6xl, px-4 sm:px-8 py-2.5 sm:py-4	rounded-full liquid-glass-premium	Logo w-6 h-6 sm:w-8 sm:h-8 rounded-lg, brand text text-base sm:text-2xl font-bold, right-aligned pill GlassButton size="sm".
+Dashboard Top Header	sticky top-0 z-40 px-4 sm:px-8 py-3.5 sm:py-5	bg-white border-b border-black/5 shadow-sm	w-10 h-10 circular logo + pulsing #8C78FF status dot + right status toggle GlassButton pills.
+Floating Bottom Capsule Dock	h-16 md:h-20, px-4 md:px-6, gap-1 md:gap-8	rounded-[2rem] md:rounded-[2.5rem] liquid-glass-premium	Circular w-9 h-9 md:w-12 md:h-12 bg-white border-black/10 logo disk + w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl icon tabs with hover scale tooltips (bg-black text-white text-[10px] rounded-xl).
+Dashboard Left Rail / Mobile Dock	Mobile: fixed bottom-4 left-4 right-4 h-14 px-4; Desktop: md:w-20 md:min-h-[320px] py-8 gap-6	rounded-2xl md:rounded-[2.5rem] liquid-glass-premium	w-12 h-12 rounded-full bg-black text-white monogram disk, w-8 h-[1px] bg-black/10 divider, w-11 h-11 rounded-2xl icon buttons.
+Floating Side Drawers	w-full md:w-96 max-h-[72vh] md:max-h-[calc(100vh-140px)] p-5 md:p-6	rounded-[2rem] md:rounded-[2.5rem] liquid-glass-premium shadow-2xl md:shadow-none	Scrollable inner body (overflow-y-auto pr-1 scrollbar-thin) with shrink-0 header.
+Editorial Dark Step Cards	p-10, gap-6	rounded-[2.5rem] bg-[#0E0D1F] border border-[#8C78FF]/15 shadow-xl	w-12 h-12 bg-[#1C1A36] text-[#8C78FF] border-[#8C78FF]/30 rounded-2xl number badge. Hover: -translate-y-2, subtle bg-white/[0.02] overlay, badge scale-110.
+KPI Bento Cards	p-5 space-y-1.5	rounded-3xl liquid-glass-premium	Uppercase text-[10px] tracking-widest label, text-3xl font-black metric, w-10 h-10 rounded-full corner icon container.
+Interactive List / Provider Cards	p-4 rounded-3xl (or p-4 sm:p-6)	border border-black/5 bg-white or bg-gray-50/50	Category cards invert on hover (hover:bg-black hover:text-white). Provider cards show corner status pill (top-3 right-3 text-[8px] rounded-full).
+Footer Shell	p-10 md:p-14 gap-12 inside max-w-7xl	bg-[#0E0D1F] text-[#EDE8FF] rounded-[2.5rem] border border-[#8C78FF]/15 shadow-2xl	Ambient blur orbs, pill badge (bg-white/10 border-white/20), huge 3-word display row separated by w-2.5 h-2.5 rounded-full bg-[#8C78FF]/40, bottom border border-white/15, w-10 h-10 social circles.
+Modals & Legal Dialogs	max-w-lg p-8 (glass modal) or max-w-xl p-8 max-h-[80vh] (white modal) or max-w-sm p-6	rounded-[2.5rem] or rounded-[2rem]	Centered over bg-black/60 backdrop-blur-lg or bg-black/50 backdrop-blur-md; circular X close button at top-6 right-6.
+Segmented Tab Controls	p-1 mb-4 or mb-8	rounded-2xl bg-black/[0.04] / bg-gray-50 or rounded-full bg-white/5	Active tab receives bg-white text-black shadow-sm (or shadow-[0_4px_12px_rgba(0,0,0,0.06)]).
+Inputs & Selects	h-12 sm:h-16 px-4 sm:px-6 rounded-full (hero) or pl-10 pr-4 py-3 rounded-2xl / rounded-xl (panels)	border-black/10 or border-black/5	Leading 14px–16px Lucide icon at left-3.5, optional ChevronDown on <select> with appearance-none.
+Top Search Bar Pill	max-w-2xl px-4, h-12 md:h-16 flex-1 px-4 md:px-6	rounded-full liquid-glass-premium liquid-glass-hover	Paired with adjacent h-12 w-12 md:h-16 md:w-16 rounded-full locate GlassButton.
+Toasts, Badges & Loaders	Toast: max-w-sm p-4 rounded-3xl; Badges: px-2.5 py-0.5 rounded-full	bg-white/95 border-emerald-500/20 backdrop-blur-xl	Spinners: w-5 h-5 border-2 border-[#8C78FF] border-t-transparent rounded-full animate-spin; Pulsing status dots: w-1.5 h-1.5 / w-2 h-2 rounded-full animate-ping / animate-pulse.
+5. LAYOUT AND RESPONSIVE DESIGN
+Container Max Widths:
+max-w-7xl (1280px): Main hero showcase, "How it works", "Platform" showcase, "Pro Partner" section, Footer, and Business Dashboard shell.
+max-w-6xl (1152px): Floating top navigation bar.
+max-w-5xl (1024px): Secondary centered showcase pages.
+max-w-2xl (672px): Floating map search bar; max-w-lg (512px) / max-w-xl (576px) / max-w-sm (384px) for modals & cards.
+Page & Section Spacing:
+Hero wrapper: px-8 md:px-16 pt-24 pb-24 mt-20 sm:mt-32 mb-20.
+Content sections: py-24 px-6 md:px-12 or px-6 md:px-12 pb-24 pt-4.
+Feature showcase inner padding: p-8 md:p-16 lg:p-20.
+Footer outer padding: px-6 md:px-12 pb-16 pt-8.
+Grid & Flexbox Structures:
+Hero split: flex flex-col lg:flex-row items-center gap-16 lg:gap-24 (lg:w-1/2 columns).
+Feature Showcase 12-column grid: grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center (3 equal lg:col-span-4 zones).
+Step Cards: grid grid-cols-1 md:grid-cols-3 gap-8.
+KPI Bento Grid: grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4.
+Full-screen Map Viewport: relative w-screen h-screen overflow-hidden with floating z-30 drawers, z-40 search bar & chat slide-over, z-50 bottom capsule bar, and z-[100] modals/toasts.
+Responsive Breakpoints (Tailwind Default):
+Mobile (< 640px): Single-column stacked layouts, compact mobile device preview (max-w-[240px]), bottom-docked drawers (bottom-24 left-4 right-4 max-h-[72vh]), bottom-fixed dashboard rail (fixed bottom-4).
+sm (640px+): Larger nav/pill heights (sm:h-16, sm:px-8), multi-column form pairs (sm:grid-cols-2), horizontal footer wordmark row (sm:flex-row).
+md (768px+): 3-column bento grids (md:grid-cols-3), desktop-docked floating map drawers (md:top-[106px] md:left-6 md:bottom-6 md:w-96), static left dashboard rail (md:static md:w-20).
+lg (1024px+): Two-column hero (lg:flex-row), 12-column platform showcase (lg:grid-cols-12), desktop iPhone mockup (max-w-[310px]) visible, horizontal dispatch cards (lg:flex-row).
+6. ANIMATIONS AND INTERACTIONS
+6.1 CSS Transitions & Keyframes
+Liquid Glass Cubic-Bezier: transition: all 400ms cubic-bezier(1, 0.0, 0.4, 1); (used on .liquid-glass-premium and .btn-liquid-lens).
+Liquid Button Spring Transform: transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1); (hover: scale(1.03), active: scale(0.96)).
+Map Drag Pan Recovery: transition: transform 330ms cubic-bezier(0.16, 1, 0.3, 1) when not dragging.
+Standard Tailwind Transitions: transition-all duration-300 (cards, tabs, avatars), duration-200 (tooltips, dropdowns), duration-150 (list items), ease-out.
+Utility Keyframe Animations: animate-pulse (live status dots & ambient blobs), animate-ping (active map beacons & GPS rings), animate-spin (loading spinners), animate-bounce (draft map pins & confirmation icon), animate-fadeIn, animate-pulse-slow, animate-spin-slow.
+6.2 Motion (motion/react) Choreography
+Hero Entrance: Fade + slide up (initial={{ opacity: 0, y: 20 }}, animate={{ opacity: 1, y: 0 }}, duration: 0.6, staggered delay: 0.1 / 0.2 / 0.3).
+Hero Device Mockup: initial={{ opacity: 0, scale: 0.95, y: 30 }}, animate={{ opacity: 1, scale: 1, y: 0 }}, duration: 1, ease: "easeOut".
+Scroll-Triggered Section Reveals (whileInView with viewport={{ once: true, amount: 0.15 }}):
+Step Cards: y: 25, scale: 0.98 → y: 0, scale: 1 (duration: 0.5, stagger i * 0.1).
+Fanned 3-Phone Showcase: Side frames opacity: 0.7, rotate: ±8deg, scale: 0.9; Center frame y: -16, scale: 1 (duration: 0.6).
+Feature List Items: y: 20, scale: 0.98 → y: 0, scale: 1 (duration: 0.4, stagger idx * 0.08).
+Floating Drawers & Slide-Overs (AnimatePresence):
+Left Drawers: initial={{ x: -100, opacity: 0 }}, exit={{ x: -100, opacity: 0 }}.
+Right Chat Panel: initial={{ x: 150, opacity: 0, scale: 0.95 }}, spring stiffness: 300, damping: 28.
+Modals & Toasts:
+Modals: Spring (type: "spring", duration: 0.5, bounce: 0.12 or stiffness: 350, damping: 26), scale: 0.94–0.95, y: 15–30.
+Toast Banner: y: -80 → y: 24, spring stiffness: 350, damping: 25.
+Tactile List Item Press: whileHover={{ scale: 1.015, y: -2 }}, whileTap={{ scale: 0.98 }}, spring stiffness: 450, damping: 28.
+7. CSS VARIABLES AND DESIGN TOKENS (src/index.css)
+CSS
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Inter", sans-serif;
+
+  --color-primary: #8C78FF;
+  --color-background: #FFFFFF;
+  --color-foreground: #1A1830;
+
+  --color-surface-1: rgba(26, 24, 48, 0.02);
+  --color-surface-2: rgba(26, 24, 48, 0.04);
+  --color-surface-3: rgba(26, 24, 48, 0.06);
+
+  --color-border-soft: rgba(26, 24, 48, 0.08);
+  --color-border-medium: rgba(26, 24, 48, 0.15);
+
+  --text-muted: #7C7A9E;
+  --text-secondary: #1A1830;
+
+  --color-brand-blue: #6450FF;
+  --color-brand-purple: #8C78FF;
+  --color-brand-periwinkle: #EDE8FF;
+  --color-brand-lavender: #A596FF;
+  --color-brand-nearblack: #1A1830;
+  --color-brand-darkgray: #7C7A9E;
+}
+
+:root {
+  --background: #FFFFFF;
+  --foreground: #1A1830;
+  --card: #FFFFFF;
+  --card-foreground: #1A1830;
+  --popover: #FFFFFF;
+  --popover-foreground: #1A1830;
+  --primary: #8C78FF;
+  --primary-foreground: #FFFFFF;
+  --secondary: #6450FF;
+  --secondary-foreground: #FFFFFF;
+  --muted: #EDE8FF;
+  --muted-foreground: #A596FF;
+  --accent: #8C78FF;
+  --accent-foreground: #FFFFFF;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: rgba(26, 24, 48, 0.08);
+  --input: rgba(26, 24, 48, 0.08);
+  --ring: #8C78FF;
+  --radius: 1rem;
+}
+8. RELEVANT REUSABLE CSS CODE
+CSS
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@layer base {
+  body {
+    @apply font-sans bg-background text-foreground antialiased;
+    background-color: #FFFFFF;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading tracking-tight;
+  }
+}
+
+@layer components {
+  .glass {
+    background-color: var(--color-surface-1);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--color-border-soft);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-card {
+    background-color: var(--color-surface-1);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid var(--color-border-soft);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1);
+    border-radius: 2rem;
+    transition: all 0.3s ease;
+  }
+
+  .glass-hover:hover {
+    background-color: var(--color-surface-2);
+    border-color: var(--color-border-medium);
+    box-shadow: 0 0 32px rgba(255, 255, 255, 0.05);
+  }
+
+  .btn-premium-primary {
+    @apply rounded-full bg-white text-black px-8 py-3 font-medium transition-all duration-300;
+  }
+  .btn-premium-primary:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0 32px rgba(255, 255, 255, 0.18);
+  }
+  .btn-premium-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-premium-glass {
+    background-color: var(--color-surface-1);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 9999px;
+    padding: 0.5rem 1.5rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: all 0.3s ease;
+  }
+  .btn-premium-glass:hover {
+    background-color: var(--color-surface-2);
+    border-color: var(--color-border-medium);
+  }
+
+  .liquid-glass-premium {
+    background-color: rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+      inset 1.8px 3px 0px -2px rgba(255, 255, 255, 0.9),
+      inset -2px -2px 0px -2px rgba(255, 255, 255, 0.8),
+      inset -3px -8px 1px -6px rgba(255, 255, 255, 0.6),
+      inset -0.3px -1px 4px 0px rgba(0, 0, 0, 0.05),
+      inset -1.5px 2.5px 0px -2px rgba(0, 0, 0, 0.08),
+      inset 0px 3px 4px -2px rgba(0, 0, 0, 0.08),
+      inset 2px -6.5px 1px -4px rgba(0, 0, 0, 0.04),
+      0px 1px 5px 0px rgba(0, 0, 0, 0.03),
+      0px 10px 40px 0px rgba(0, 0, 0, 0.04);
+    transition: all 400ms cubic-bezier(1, 0.0, 0.4, 1);
+  }
+
+  .liquid-glass-hover:hover {
+    background-color: rgba(255, 255, 255, 0.55);
+    border-color: rgba(255, 255, 255, 0.65);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.45),
+      inset 1.8px 3px 0px -2px rgba(255, 255, 255, 0.95),
+      inset -2px -2px 0px -2px rgba(255, 255, 255, 0.85),
+      inset -3px -8px 1px -6px rgba(255, 255, 255, 0.65),
+      inset -0.3px -1px 4px 0px rgba(0, 0, 0, 0.06),
+      inset -1.5px 2.5px 0px -2px rgba(0, 0, 0, 0.1),
+      inset 0px 3px 4px -2px rgba(0, 0, 0, 0.1),
+      inset 2px -6.5px 1px -4px rgba(0, 0, 0, 0.05),
+      0px 1px 5px 0px rgba(0, 0, 0, 0.04),
+      0px 20px 50px 0px rgba(0, 0, 0, 0.08);
+  }
+}
+
+.landing-main-bg {
+  background: linear-gradient(135deg, #6450FF 0%, #8C78FF 50%, #A596FF 100%);
+}
+9. RELEVANT COMPONENT STYLING CODE
+9.1 Liquid Glass Button Component (components/ui/apple-tahoe-liquid-glass-button.tsx)
+Tsx
+const glassButtonVariants = cva(
+  "relative isolate inline-flex items-center justify-center gap-2 rounded-full cursor-pointer transition-transform duration-300 ease-out tracking-tight disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground/50 text-foreground",
+  {
+    variants: {
+      size: {
+        default: "px-6 py-3.5 text-base font-medium",
+        sm: "px-4 py-2 text-sm font-medium",
+        lg: "px-8 py-4 text-lg font-medium",
+        icon: "h-10 w-10 p-0 gap-0",
+      },
+    },
+    defaultVariants: {
+      size: "default",
+    },
+  }
+);
+
+// Lens CSS applied to an empty `-z-10` span behind the text layer:
+/*
+.btn-liquid {
+  appearance: none;
+  border: none;
+  background: transparent;
+  --glass-reflex-light: 1;
+  --glass-reflex-dark: 1;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.btn-liquid-lens {
+  background-color: oklch(from var(--foreground) l c h / 5%);
+  backdrop-filter: blur(8px) url(#liquid-glass-<id>) saturate(150%);
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, white calc(var(--glass-reflex-light) * 10%), transparent),
+    inset 1.8px 3px 0px -2px color-mix(in srgb, white calc(var(--glass-reflex-light) * 90%), transparent),
+    inset -2px -2px 0px -2px color-mix(in srgb, white calc(var(--glass-reflex-light) * 80%), transparent),
+    inset -3px -8px 1px -6px color-mix(in srgb, white calc(var(--glass-reflex-light) * 60%), transparent),
+    inset -0.3px -1px 4px 0px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 12%), transparent),
+    inset -1.5px 2.5px 0px -2px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 20%), transparent),
+    inset 0px 3px 4px -2px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 20%), transparent),
+    inset 2px -6.5px 1px -4px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 10%), transparent),
+    0px 1px 5px 0px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 10%), transparent),
+    0px 6px 16px 0px color-mix(in srgb, black calc(var(--glass-reflex-dark) * 8%), transparent);
+  transition: background-color 400ms cubic-bezier(1, 0.0, 0.4, 1), box-shadow 400ms cubic-bezier(1, 0.0, 0.4, 1);
+}
+*/
+9.2 Base Button Variants (components/ui/button.tsx)
+Tsx
+const buttonVariants = cva(
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
+        outline: "border-input bg-background hover:bg-muted hover:text-foreground",
+        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        ghost: "hover:bg-muted hover:text-foreground",
+        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
+        link: "text-primary underline-offset-4 hover:underline",
+      },
+      size: {
+        default: "h-8 gap-1.5 px-2.5",
+        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs",
+        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem]",
+        lg: "h-9 gap-1.5 px-2.5",
+        icon: "size-8",
+      },
+    },
+  }
+);
+9.3 Signature Structural Styling Patterns (Tailwind Utility Snippets)
+Tsx
+{/* Floating Glass Navbar */}
+<div className="fixed top-4 sm:top-6 left-0 right-0 z-50 px-4 sm:px-6">
+  <nav className="mx-auto flex max-w-6xl items-center justify-between rounded-full px-4 sm:px-8 py-2.5 sm:py-4 liquid-glass-premium relative">
+    {/* Brand & Right Action */}
+  </nav>
+</div>
+
+{/* Primary Hero Gradient Card */}
+<main className="mx-auto max-w-7xl px-8 md:px-16 pt-24 pb-24 landing-main-bg text-white rounded-[2.5rem] mt-20 sm:mt-32 mb-20 shadow-2xl relative overflow-hidden">
+  {/* Hero Content */}
+</main>
+
+{/* Dark Feature / Step Card */}
+<div className="group relative rounded-[2.5rem] p-10 hover:-translate-y-2 transition-all duration-300 ease-out flex flex-col gap-6 bg-[#0E0D1F] border border-[#8C78FF]/15 text-[#EDE8FF] shadow-xl overflow-hidden">
+  <div className="w-12 h-12 bg-[#1C1A36] text-[#8C78FF] border border-[#8C78FF]/30 rounded-2xl flex items-center justify-center font-bold text-lg shadow-[0_10px_20px_rgba(0,0,0,0.15)] transition-transform duration-300 group-hover:scale-110">
+    1
+  </div>
+</div>
+
+{/* Floating Glass Drawer & Modal Shell */}
+<div className="w-full md:w-96 max-h-[72vh] md:max-h-[calc(100vh-140px)] rounded-[2rem] md:rounded-[2.5rem] flex flex-col p-5 md:p-6 overflow-hidden liquid-glass-premium shadow-2xl md:shadow-none">
+  {/* Drawer Content */}
+</div>

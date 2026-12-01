@@ -1,0 +1,13 @@
+{
+  "name": "Urban Dash",
+  "description": "Ready to book home services instantly. Use Urban Dash for the premium marketplace connecting you with nearby on-demand pros.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "Instant booking UI",
+    "Verified Pro Network",
+    "On-demand services",
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
