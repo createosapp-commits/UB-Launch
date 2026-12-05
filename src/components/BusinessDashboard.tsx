@@ -64,7 +64,8 @@ import {
   geocodeAddress,
   reverseGeocodeCoords,
   isValidCoordinate,
-  PlaceSuggestion
+  PlaceSuggestion,
+  detectCurrentBrowserLocation
 } from "../lib/location";
 import {
   compareBookingsNewestFirst,
@@ -1283,37 +1284,47 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
   const handleUseCurrentGpsInSettings = () => {
     setSettingsLocationError(null);
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      setSettingsLocationError("Location detection requires a secure HTTPS connection.");
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setSettingsLocationError("GPS location is not supported on this device/browser.");
       return;
     }
     setIsLocatingSettingsGps(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        const rev = await reverseGeocodeCoords(lat, lng);
-        if (rev?.error && rev.status !== "OK" && rev.status !== "ZERO_RESULTS") {
-          setSettingsLocationError(rev.error);
-        }
+    detectCurrentBrowserLocation()
+      .then(async ({ lat, lng }) => {
         setCurrentBusiness(prev => ({
           ...prev,
           lat,
           lng,
-          address: rev?.formattedAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-          ...(rev?.placeId ? { placeId: rev.placeId } : {}),
-          ...(rev?.suburb ? { suburb: rev.suburb } : {}),
-          ...(rev?.city ? { city: rev.city } : {}),
-          ...(rev?.postalCode ? { postalCode: rev.postalCode } : {})
+          address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`
         }));
+        const rev = await reverseGeocodeCoords(lat, lng).catch(() => null);
+        if (rev && rev.status === "OK") {
+          setCurrentBusiness(prev => ({
+            ...prev,
+            lat,
+            lng,
+            address: rev.formattedAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+            ...(rev.placeId ? { placeId: rev.placeId } : {}),
+            ...(rev.suburb ? { suburb: rev.suburb } : {}),
+            ...(rev.city ? { city: rev.city } : {}),
+            ...(rev.postalCode ? { postalCode: rev.postalCode } : {})
+          }));
+        }
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : "Unable to read your device GPS location. Please allow location access and ensure GPS is turned on.";
+        setSettingsLocationError(msg);
+      })
+      .finally(() => {
         setIsLocatingSettingsGps(false);
-      },
-      () => {
-        setIsLocatingSettingsGps(false);
-        setSettingsLocationError("Unable to read your device GPS location.");
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+      });
   };
 
   // Settings save handler

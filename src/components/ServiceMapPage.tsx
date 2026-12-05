@@ -115,7 +115,7 @@ import {
   matchProblemToServices,
   ProblemSearchResult
 } from "../lib/problemSearch";
-import { APIProvider, Map as GoogleMap, AdvancedMarker, Pin, useMap } from "@vis.gl/react-google-maps";
+import { APIProvider, Map as GoogleMap, AdvancedMarker, AdvancedMarkerAnchorPoint, Pin, useMap } from "@vis.gl/react-google-maps";
 import {
   DEFAULT_CENTER,
   SUGGESTABLE_PLACES,
@@ -129,7 +129,8 @@ import {
   computeRouteMatrix,
   RouteDistanceResult,
   detectSuburbFromAddress,
-  isValidCoordinate
+  isValidCoordinate,
+  detectCurrentBrowserLocation
 } from "../lib/location";
 
 // Google Maps API Key Setup (must come from environment configuration)
@@ -305,6 +306,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   const [profileLocationSuggestions, setProfileLocationSuggestions] = useState<LocationSuggestionOption[]>([]);
   const [showProfileSuggestions, setShowProfileSuggestions] = useState(false);
   const [isLocatingGps, setIsLocatingGps] = useState(false);
+  const gpsRequestSeqRef = useRef(0);
   
   // Real-time client-sided Chat state
   const [chatModelOpen, setChatModelOpen] = useState(false);
@@ -2557,9 +2559,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       postalCode?: string;
       updatedAt?: string;
     },
-    options?: { updateSearchBar?: boolean; targetZoom?: number }
+    options?: { updateSearchBar?: boolean; targetZoom?: number; skipCenter?: boolean; skipProviderRefresh?: boolean; fromGps?: boolean }
   ) => {
     if (!isValidCoordinate(locData.lat, locData.lng)) return;
+    if (!options?.fromGps) {
+      gpsRequestSeqRef.current += 1;
+    }
     const resolvedAddr = (
       locData.address ||
       locData.formattedAddress ||
@@ -2662,23 +2667,27 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       ).catch(() => false);
     }
 
-    centerOnCoord(locData.lat, locData.lng, options?.targetZoom ?? 15.5);
+    if (!options?.skipCenter) {
+      centerOnCoord(locData.lat, locData.lng, options?.targetZoom ?? 15.5);
+    }
 
-    // Refresh provider directory when moving to a new customer coordinate
-    getProvidersFromFirestore()
-      .then((remote) => {
-        if (remote.length > 0) {
-          setAllProviders((prev) => {
-            const seen = new Set<string>();
-            return [...remote, ...prev].filter((p) => {
-              if (seen.has(p.id)) return false;
-              seen.add(p.id);
-              return true;
+    if (!options?.skipProviderRefresh) {
+      // Refresh provider directory when moving to a new customer coordinate
+      getProvidersFromFirestore()
+        .then((remote) => {
+          if (remote.length > 0) {
+            setAllProviders((prev) => {
+              const seen = new Set<string>();
+              return [...remote, ...prev].filter((p) => {
+                if (seen.has(p.id)) return false;
+                seen.add(p.id);
+                return true;
+              });
             });
-          });
-        }
-      })
-      .catch(() => {});
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const handleAddLocationSubmit = async () => {
@@ -2772,43 +2781,87 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setNewLocationLng("");
   };
 
-  const handleUseCurrentGpsLocation = () => {
+  const requestCurrentGpsLocation = (options?: { updateSavedLocationForm?: boolean }) => {
+    if (isLocatingGps) return;
     setLocationSearchError(null);
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocationSearchError("GPS location is not supported in this browser.");
+    setAutoPanTracking(false);
+    const requestSeq = ++gpsRequestSeqRef.current;
+
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      setLocationSearchError("Location detection requires a secure HTTPS connection.");
       return;
     }
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationSearchError("GPS location detection is not supported in this browser.");
+      return;
+    }
+
     setIsLocatingGps(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
-        const rev = await reverseGeocodeCoords(lat, lng);
-        const resolvedAddress = rev?.formattedAddress || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-        setNewLocationLat(lat.toFixed(6));
-        setNewLocationLng(lng.toFixed(6));
-        setNewLocationAddress(resolvedAddress);
+
+    // Trigger navigator.geolocation synchronously inside the click handler turn
+    // so Android Chrome and desktop browsers display the permission prompt cleanly.
+    detectCurrentBrowserLocation()
+      .then(async (gps) => {
+        if (requestSeq !== gpsRequestSeqRef.current) return;
+
+        const { lat, lng } = gps;
+        const coordLabel = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+
+        if (options?.updateSavedLocationForm) {
+          setNewLocationLat(lat.toFixed(6));
+          setNewLocationLng(lng.toFixed(6));
+          setNewLocationAddress(coordLabel);
+        }
+
+        // Immediately center the map and move the current-location marker on GPS fix
         applyVerifiedCustomerLocation(
           {
-            address: resolvedAddress,
+            address: coordLabel,
             lat,
             lng,
-            name: rev?.shortName || userLocation.name,
-            placeId: rev?.placeId,
-            suburb: rev?.suburb,
-            city: rev?.city,
-            postalCode: rev?.postalCode
+            name: "Current Location"
           },
-          { targetZoom: 16 }
+          { targetZoom: 16, fromGps: true }
         );
         setIsLocatingGps(false);
-      },
-      () => {
+
+        // Enrich with street address asynchronously without blocking GPS centering
+        const rev = await reverseGeocodeCoords(lat, lng).catch(() => null);
+        if (requestSeq !== gpsRequestSeqRef.current) return;
+
+        if (rev && rev.status === "OK") {
+          const resolvedAddress = rev.formattedAddress || coordLabel;
+          if (options?.updateSavedLocationForm) {
+            setNewLocationAddress(resolvedAddress);
+          }
+          applyVerifiedCustomerLocation(
+            {
+              address: resolvedAddress,
+              lat,
+              lng,
+              name: rev.shortName || rev.suburb || rev.city || "Current Location",
+              placeId: rev.placeId,
+              suburb: rev.suburb,
+              city: rev.city,
+              postalCode: rev.postalCode
+            },
+            { skipCenter: true, skipProviderRefresh: true, fromGps: true }
+          );
+        }
+      })
+      .catch((err: unknown) => {
+        if (requestSeq !== gpsRequestSeqRef.current) return;
         setIsLocatingGps(false);
-        setLocationSearchError("Unable to access your device GPS location.");
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : "Unable to access your device GPS location. Please allow location access and ensure GPS is turned on.";
+        setLocationSearchError(msg);
+      });
+  };
+
+  const handleUseCurrentGpsLocation = () => {
+    requestCurrentGpsLocation({ updateSavedLocationForm: true });
   };
 
   const handlePinDropOnMap = async (lat: number, lng: number) => {
@@ -3290,28 +3343,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   };
 
   const handleLocateCenter = () => {
-    setLocationSearchError(null);
-    setAutoPanTracking(false);
-    const safeCoords = isValidCoordinate(userLocation.lat, userLocation.lng)
-      ? { lat: userLocation.lat, lng: userLocation.lng }
-      : DEFAULT_CENTER;
-    const centerLat = -29.6152;
-    const centerLng = 30.4024;
-    setMapOffset({
-      x: -50 - (safeCoords.lng - centerLng) * 4000,
-      y: -80 + (safeCoords.lat - centerLat) * 4000
-    });
-    setZoomScale(prev => (prev > 1.05 ? prev : 1.35));
-    setMapCenter(safeCoords);
-    if (mapZoom < 14.5) {
-      setMapZoom(16);
-    }
-    setCameraCommand(prev => ({
-      center: safeCoords,
-      minZoom: 14.5,
-      zoom: 16,
-      seq: (prev?.seq || 0) + 1
-    }));
+    requestCurrentGpsLocation({ updateSavedLocationForm: false });
   };
 
   const handleContinueAsGuest = () => {
@@ -3587,9 +3619,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   lat: pendingPinLocation?.lat ?? userLocation.lat,
                   lng: pendingPinLocation?.lng ?? userLocation.lng
                 }}
+                anchorPoint={AdvancedMarkerAnchorPoint.CENTER}
                 zIndex={40}
                 draggable={true}
-                title="Drag pin to adjust your exact location"
+                title="Current location (drag pin to adjust)"
                 onDragEnd={(ev) => {
                   const latLng = ev.latLng;
                   if (!latLng) return;
@@ -3602,7 +3635,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
               >
                 <div 
                   className="flex items-center justify-center cursor-grab active:cursor-grabbing"
-                  style={{ width: "48px", height: "48px", transform: 'translate(-50%, -50%)' }}
+                  style={{ width: "48px", height: "48px" }}
                 >
                   <div className="absolute w-9 h-9 rounded-full bg-[#8B5CF6]/20 ring-1 ring-[#A78BFA]/30 pointer-events-none" />
                   <div className="relative w-4 h-4 rounded-full bg-white border-2 border-[#7C3AED] flex items-center justify-center shadow-[0_0_14px_rgba(139,92,246,0.45)] pointer-events-none">
@@ -4310,11 +4343,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
           <GlassButton 
             onClick={handleLocateCenter}
+            disabled={isLocatingGps}
             size="icon"
             className="h-12 w-12 md:h-16 md:w-16 rounded-full shrink-0 flex items-center justify-center shadow-lg"
-            title="Locate Center"
+            title={isLocatingGps ? "Detecting current location..." : "Use my current location"}
+            aria-label={isLocatingGps ? "Detecting current location" : "Use my current location"}
           >
-            <Navigation size={16} className="text-black text-center rotate-45 transform -translate-x-0.5 translate-y-0.5 md:w-[20px] md:h-[20px]" />
+            <Navigation size={16} className={`text-black text-center rotate-45 transform -translate-x-0.5 translate-y-0.5 md:w-[20px] md:h-[20px] ${isLocatingGps ? "animate-pulse opacity-60" : ""}`} />
           </GlassButton>
         </div>
 
@@ -5498,9 +5533,15 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     disabled={isLocatingGps}
                     className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-black/5 hover:bg-black hover:text-white text-black font-bold text-[11px] transition-colors cursor-pointer border border-black/10 disabled:opacity-50"
                   >
-                    <Navigation size={12} />
+                    <Navigation size={12} className={isLocatingGps ? "animate-pulse" : ""} />
                     <span>{isLocatingGps ? "Pinpointing GPS..." : "Pinpoint My Current GPS Location"}</span>
                   </button>
+                  {locationSearchError && (
+                    <div className="px-3 py-2 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-1.5 text-[11px] font-semibold text-amber-950">
+                      <AlertCircle size={13} className="text-amber-700 shrink-0 mt-0.5" />
+                      <span>{locationSearchError}</span>
+                    </div>
+                  )}
 
                   {/* Add Location Form */}
                   <div className="border-t border-black/5 pt-3 mt-1 space-y-2">

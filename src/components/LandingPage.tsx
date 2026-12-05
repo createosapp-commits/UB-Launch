@@ -23,7 +23,8 @@ import {
   geocodeAddress,
   reverseGeocodeCoords,
   detectSuburbFromAddress,
-  isValidCoordinate
+  isValidCoordinate,
+  detectCurrentBrowserLocation
 } from "../lib/location";
 import { GoogleIcon } from "./GoogleIcon";
 import {
@@ -742,19 +743,22 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
 
   const handleUseCurrentGpsForBusiness = () => {
     setRegistrationError("");
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      setRegistrationError("Location detection requires a secure HTTPS connection.");
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setRegistrationError("GPS location is not supported on this device/browser.");
       return;
     }
     setIsLocatingBizGps(true);
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(6));
-        const lng = Number(pos.coords.longitude.toFixed(6));
+    detectCurrentBrowserLocation()
+      .then(async ({ lat, lng }) => {
         setNewBizLat(lat);
         setNewBizLng(lng);
-        const rev = await reverseGeocodeCoords(lat, lng);
-        if (rev) {
+        setShowRegisterAddressSuggestions(false);
+        const rev = await reverseGeocodeCoords(lat, lng).catch(() => null);
+        if (rev && rev.status === "OK") {
           setNewBizAddress(rev.formattedAddress);
           setNewBizPlaceId(rev.placeId || "");
           setNewBizCity(rev.city || "");
@@ -764,21 +768,20 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
             city: rev.city
           });
           if (detected) setNewBizSuburb(detected);
-          if (rev.error && rev.status !== "OK" && rev.status !== "ZERO_RESULTS") {
-            setRegistrationError(rev.error);
-          }
         } else {
           setNewBizAddress(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
         }
-        setShowRegisterAddressSuggestions(false);
+      })
+      .catch((err: unknown) => {
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : "Unable to read your device GPS location. Please allow location access or enter your address below.";
+        setRegistrationError(msg);
+      })
+      .finally(() => {
         setIsLocatingBizGps(false);
-      },
-      () => {
-        setIsLocatingBizGps(false);
-        setRegistrationError("Unable to read your device GPS location. Please enter or pick your address below.");
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-    );
+      });
   };
 
   const handleNextToStep2 = () => {

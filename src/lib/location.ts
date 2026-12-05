@@ -848,3 +848,165 @@ export function detectSuburbFromAddress(
   }
   return parts[0] || null;
 }
+
+export interface BrowserLocationResult {
+  lat: number;
+  lng: number;
+  accuracyMeters: number | null;
+  highAccuracy: boolean;
+}
+
+export type BrowserLocationErrorCode =
+  | "INSECURE_CONTEXT"
+  | "UNSUPPORTED"
+  | "PERMISSION_DENIED"
+  | "POSITION_UNAVAILABLE"
+  | "TIMEOUT"
+  | "INVALID_COORDS";
+
+export class BrowserLocationError extends Error {
+  code: BrowserLocationErrorCode;
+
+  constructor(code: BrowserLocationErrorCode, message: string) {
+    super(message);
+    this.name = "BrowserLocationError";
+    this.code = code;
+  }
+}
+
+export function detectCurrentBrowserLocation(options?: {
+  onStatusChange?: (status: "locating" | "retrying") => void;
+}): Promise<BrowserLocationResult> {
+  return new Promise((resolve, reject) => {
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      reject(
+        new BrowserLocationError(
+          "INSECURE_CONTEXT",
+          "Location detection requires a secure HTTPS connection."
+        )
+      );
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      reject(
+        new BrowserLocationError(
+          "UNSUPPORTED",
+          "GPS location detection is not supported in this browser."
+        )
+      );
+      return;
+    }
+
+    const attempts: Array<{ posOptions: PositionOptions; highAccuracy: boolean }> = [
+      {
+        posOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+        highAccuracy: true
+      },
+      {
+        posOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
+        highAccuracy: true
+      },
+      {
+        posOptions: { enableHighAccuracy: false, timeout: 10000, maximumAge: 15000 },
+        highAccuracy: false
+      }
+    ];
+
+    const mapFinalError = async (err: GeolocationPositionError): Promise<BrowserLocationError> => {
+      const rawMessage = String(err?.message || "").toLowerCase();
+      if (err.code === 1) {
+        if (
+          rawMessage.includes("permissions policy") ||
+          rawMessage.includes("feature policy") ||
+          rawMessage.includes("origin does not have permission")
+        ) {
+          return new BrowserLocationError(
+            "PERMISSION_DENIED",
+            "Location access is blocked by this browser context's permissions policy."
+          );
+        }
+        let permState: PermissionState | null = null;
+        try {
+          if (navigator.permissions && typeof navigator.permissions.query === "function") {
+            const status = await navigator.permissions.query({ name: "geolocation" });
+            permState = status.state;
+          }
+        } catch {
+          permState = null;
+        }
+        return new BrowserLocationError(
+          "PERMISSION_DENIED",
+          permState === "denied"
+            ? "Location permission is blocked. Allow Location access for UrbanDash in your browser site settings, turn on device GPS, and try again."
+            : "Location permission was denied. Please allow location access when prompted and ensure device GPS/Location is turned on."
+        );
+      }
+
+      if (err.code === 3) {
+        return new BrowserLocationError(
+          "TIMEOUT",
+          "Location request timed out. Please ensure your device's GPS / Location Services are turned on and try again."
+        );
+      }
+
+      return new BrowserLocationError(
+        "POSITION_UNAVAILABLE",
+        "Your current GPS location is unavailable. Please enable device Location Services / GPS and try again."
+      );
+    };
+
+    const runAttempt = (attemptIndex: number) => {
+      const current = attempts[attemptIndex];
+      if (attemptIndex === 0) {
+        options?.onStatusChange?.("locating");
+      } else {
+        options?.onStatusChange?.("retrying");
+      }
+
+      // Invoke navigator.geolocation.getCurrentPosition directly inside this call stack
+      // on attempt 0 so Android Chrome / Safari preserve the user click gesture.
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          if (!isValidCoordinate(lat, lng)) {
+            reject(
+              new BrowserLocationError(
+                "INVALID_COORDS",
+                "Received invalid GPS coordinates from your device. Please try again."
+              )
+            );
+            return;
+          }
+          const accuracyMeters =
+            typeof pos.coords.accuracy === "number" && Number.isFinite(pos.coords.accuracy)
+              ? Math.round(pos.coords.accuracy)
+              : null;
+          resolve({
+            lat,
+            lng,
+            accuracyMeters,
+            highAccuracy: current.highAccuracy
+          });
+        },
+        (err) => {
+          // Do not retry if the user explicitly denied permission.
+          if (err.code === 1) {
+            void mapFinalError(err).then(reject);
+            return;
+          }
+          if (attemptIndex + 1 < attempts.length) {
+            runAttempt(attemptIndex + 1);
+            return;
+          }
+          void mapFinalError(err).then(reject);
+        },
+        current.posOptions
+      );
+    };
+
+    runAttempt(0);
+  });
+}
+
