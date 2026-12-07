@@ -130,8 +130,12 @@ import {
   RouteDistanceResult,
   detectSuburbFromAddress,
   isValidCoordinate,
-  detectCurrentBrowserLocation
+  detectCurrentBrowserLocation,
+  getGeolocationPermissionState,
+  BrowserLocationError
 } from "../lib/location";
+
+const GEO_PERMISSION_DENIED_KEY = "urbandash_geo_permission_denied";
 
 // Google Maps API Key Setup (must come from environment configuration)
 const API_KEY =
@@ -211,14 +215,22 @@ const MapHandler = ({
     }
 
     if (hasCenter && resolvedZoom !== undefined && typeof (map as any).moveCamera === "function") {
-      (map as any).moveCamera({
-        center: command.center,
-        zoom: resolvedZoom
-      });
-      return;
+      try {
+        (map as any).moveCamera({
+          center: command.center,
+          zoom: resolvedZoom
+        });
+        return;
+      } catch {
+        // Fallback to panTo/setCenter + setZoom below
+      }
     }
     if (hasCenter && command.center) {
-      map.panTo(command.center);
+      if (typeof map.panTo === "function") {
+        map.panTo(command.center);
+      } else if (typeof map.setCenter === "function") {
+        map.setCenter(command.center);
+      }
     }
     if (resolvedZoom !== undefined) {
       map.setZoom(resolvedZoom);
@@ -307,6 +319,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   const [showProfileSuggestions, setShowProfileSuggestions] = useState(false);
   const [isLocatingGps, setIsLocatingGps] = useState(false);
   const gpsRequestSeqRef = useRef(0);
+  const hasUserOrGpsLocationRef = useRef(false);
   
   // Real-time client-sided Chat state
   const [chatModelOpen, setChatModelOpen] = useState(false);
@@ -1543,7 +1556,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       }
       if (syncedUser.phone) setBookingPhone(syncedUser.phone);
       if (syncedUser.address) setBookingAddress(syncedUser.address);
-      if (existingProfile && isValidCoordinate(existingProfile.lat, existingProfile.lng) && existingProfile.address) {
+      if (
+        !hasUserOrGpsLocationRef.current &&
+        existingProfile &&
+        isValidCoordinate(existingProfile.lat, existingProfile.lng) &&
+        existingProfile.address
+      ) {
         setUserLocations(prev =>
           prev.map((loc, idx) =>
             idx === 0 || loc.id === activeLocationId
@@ -2562,6 +2580,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     options?: { updateSearchBar?: boolean; targetZoom?: number; skipCenter?: boolean; skipProviderRefresh?: boolean; fromGps?: boolean }
   ) => {
     if (!isValidCoordinate(locData.lat, locData.lng)) return;
+    hasUserOrGpsLocationRef.current = true;
     if (!options?.fromGps) {
       gpsRequestSeqRef.current += 1;
     }
@@ -2746,6 +2765,8 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       updatedAt: nowIso
     };
 
+    hasUserOrGpsLocationRef.current = true;
+    gpsRequestSeqRef.current += 1;
     setUserLocations((prev) => [...prev, newLoc]);
     setActiveLocationId(newLoc.id);
     setBookingAddress(finalAddress);
@@ -2781,9 +2802,16 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setNewLocationLng("");
   };
 
-  const requestCurrentGpsLocation = (options?: { updateSavedLocationForm?: boolean }) => {
-    if (isLocatingGps) return;
-    setLocationSearchError(null);
+  const requestCurrentGpsLocation = (options?: {
+    updateSavedLocationForm?: boolean;
+    source?: "auto" | "manual";
+    isCancelled?: () => boolean;
+  }) => {
+    const source = options?.source ?? "manual";
+    if (source === "manual" && isLocatingGps) return;
+    if (source === "manual") {
+      setLocationSearchError(null);
+    }
     setAutoPanTracking(false);
     const requestSeq = ++gpsRequestSeqRef.current;
 
@@ -2792,17 +2820,25 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       return;
     }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setLocationSearchError("GPS location detection is not supported in this browser.");
+      if (source === "manual") {
+        setLocationSearchError("GPS location detection is not supported in this browser.");
+      }
       return;
     }
 
     setIsLocatingGps(true);
 
-    // Trigger navigator.geolocation synchronously inside the click handler turn
-    // so Android Chrome and desktop browsers display the permission prompt cleanly.
+    // Trigger navigator.geolocation synchronously inside the current call stack
+    // so iPhone Safari and Android Chrome display the native permission prompt cleanly.
     detectCurrentBrowserLocation()
       .then(async (gps) => {
-        if (requestSeq !== gpsRequestSeqRef.current) return;
+        if (options?.isCancelled?.() || requestSeq !== gpsRequestSeqRef.current) return;
+
+        try {
+          localStorage.removeItem(GEO_PERMISSION_DENIED_KEY);
+        } catch {
+          // Ignore storage error
+        }
 
         const { lat, lng } = gps;
         const coordLabel = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
@@ -2827,7 +2863,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
         // Enrich with street address asynchronously without blocking GPS centering
         const rev = await reverseGeocodeCoords(lat, lng).catch(() => null);
-        if (requestSeq !== gpsRequestSeqRef.current) return;
+        if (options?.isCancelled?.() || requestSeq !== gpsRequestSeqRef.current) return;
 
         if (rev && rev.status === "OK") {
           const resolvedAddress = rev.formattedAddress || coordLabel;
@@ -2850,18 +2886,94 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
         }
       })
       .catch((err: unknown) => {
-        if (requestSeq !== gpsRequestSeqRef.current) return;
+        if (options?.isCancelled?.() || requestSeq !== gpsRequestSeqRef.current) return;
         setIsLocatingGps(false);
+
+        if (err instanceof BrowserLocationError && err.code === "PERMISSION_DENIED") {
+          try {
+            localStorage.setItem(GEO_PERMISSION_DENIED_KEY, "1");
+          } catch {
+            // Ignore storage error
+          }
+          if (source === "manual") {
+            setLocationSearchError(err.message);
+          } else {
+            // Non-blocking fallback notice on initial denial while manual search stays active
+            setLocationSearchError(
+              "Location access was declined. Search or enter your address above to find providers near you."
+            );
+          }
+          return;
+        }
+
+        if (
+          err instanceof BrowserLocationError &&
+          (err.code === "POSITION_UNAVAILABLE" || err.code === "TIMEOUT")
+        ) {
+          setLocationSearchError(
+            "Location services appear to be disabled. Please enable Location Services in your device settings, or enter your address above."
+          );
+          return;
+        }
+
         const msg =
           err instanceof Error && err.message
             ? err.message
-            : "Unable to access your device GPS location. Please allow location access and ensure GPS is turned on.";
+            : "Unable to access your device GPS location. Enable Location Services or enter your address above.";
         setLocationSearchError(msg);
       });
   };
 
+  // Automatically request fresh high-accuracy browser geolocation when the map view opens
+  useEffect(() => {
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+
+    const triggerAutoGeolocation = async () => {
+      if (typeof window !== "undefined" && window.isSecureContext === false) {
+        return;
+      }
+      if (typeof navigator === "undefined" || !navigator.geolocation) {
+        return;
+      }
+
+      let storedDenied = false;
+      try {
+        storedDenied = localStorage.getItem(GEO_PERMISSION_DENIED_KEY) === "1";
+      } catch {
+        storedDenied = false;
+      }
+
+      if (storedDenied) {
+        const permState = await getGeolocationPermissionState();
+        if (cancelled) return;
+        if (permState === "denied" || permState === "unsupported") {
+          // User previously denied permission; do not repeatedly prompt and keep manual address search ready.
+          return;
+        }
+        try {
+          localStorage.removeItem(GEO_PERMISSION_DENIED_KEY);
+        } catch {
+          // Ignore storage error
+        }
+      }
+
+      requestCurrentGpsLocation({
+        updateSavedLocationForm: false,
+        source: "auto",
+        isCancelled
+      });
+    };
+
+    void triggerAutoGeolocation();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const handleUseCurrentGpsLocation = () => {
-    requestCurrentGpsLocation({ updateSavedLocationForm: true });
+    requestCurrentGpsLocation({ updateSavedLocationForm: true, source: "manual" });
   };
 
   const handlePinDropOnMap = async (lat: number, lng: number) => {

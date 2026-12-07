@@ -874,6 +874,22 @@ export class BrowserLocationError extends Error {
   }
 }
 
+export async function getGeolocationPermissionState(): Promise<PermissionState | "unsupported"> {
+  if (
+    typeof navigator === "undefined" ||
+    !navigator.permissions ||
+    typeof navigator.permissions.query !== "function"
+  ) {
+    return "unsupported";
+  }
+  try {
+    const status = await navigator.permissions.query({ name: "geolocation" });
+    return status.state;
+  } catch {
+    return "unsupported";
+  }
+}
+
 export function detectCurrentBrowserLocation(options?: {
   onStatusChange?: (status: "locating" | "retrying") => void;
 }): Promise<BrowserLocationResult> {
@@ -898,17 +914,18 @@ export function detectCurrentBrowserLocation(options?: {
       return;
     }
 
+    // Always use maximumAge: 0 so only fresh coordinates are used (never stale cache or IP lookup).
     const attempts: Array<{ posOptions: PositionOptions; highAccuracy: boolean }> = [
       {
         posOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
         highAccuracy: true
       },
       {
-        posOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 },
+        posOptions: { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
         highAccuracy: true
       },
       {
-        posOptions: { enableHighAccuracy: false, timeout: 10000, maximumAge: 15000 },
+        posOptions: { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
         highAccuracy: false
       }
     ];
@@ -926,33 +943,25 @@ export function detectCurrentBrowserLocation(options?: {
             "Location access is blocked by this browser context's permissions policy."
           );
         }
-        let permState: PermissionState | null = null;
-        try {
-          if (navigator.permissions && typeof navigator.permissions.query === "function") {
-            const status = await navigator.permissions.query({ name: "geolocation" });
-            permState = status.state;
-          }
-        } catch {
-          permState = null;
-        }
+        const permState = await getGeolocationPermissionState();
         return new BrowserLocationError(
           "PERMISSION_DENIED",
           permState === "denied"
-            ? "Location permission is blocked. Allow Location access for UrbanDash in your browser site settings, turn on device GPS, and try again."
-            : "Location permission was denied. Please allow location access when prompted and ensure device GPS/Location is turned on."
+            ? "Location access was denied. Enable Location for UrbanDash in your browser settings, or enter your address above."
+            : "Location access was declined. You can enter your address manually above or allow location in browser settings."
         );
       }
 
       if (err.code === 3) {
         return new BrowserLocationError(
           "TIMEOUT",
-          "Location request timed out. Please ensure your device's GPS / Location Services are turned on and try again."
+          "Could not get a GPS fix in time. Please ensure Location Services are enabled on your device, or enter your address above."
         );
       }
 
       return new BrowserLocationError(
         "POSITION_UNAVAILABLE",
-        "Your current GPS location is unavailable. Please enable device Location Services / GPS and try again."
+        "Location services appear to be disabled on your device. Enable Location Services (GPS) in device settings, or enter your address above."
       );
     };
 
@@ -965,7 +974,7 @@ export function detectCurrentBrowserLocation(options?: {
       }
 
       // Invoke navigator.geolocation.getCurrentPosition directly inside this call stack
-      // on attempt 0 so Android Chrome / Safari preserve the user click gesture.
+      // on attempt 0 so iPhone Safari and Android Chrome display the permission prompt cleanly.
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const lat = Number(pos.coords.latitude.toFixed(6));
