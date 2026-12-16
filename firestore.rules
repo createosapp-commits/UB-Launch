@@ -25,7 +25,7 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedEmail() && request.auth.token.email == 'zachmiles413@gmail.com';
+      return isVerifiedEmail() && request.auth.token.email == 'urbandashapp@gmail.com';
     }
 
     function isValidId(id) {
@@ -70,15 +70,25 @@ service cloud.firestore {
       allow get, list: if true;
       allow create: if isValidId(providerId)
         && isValidProvider(incoming())
-        && (isAdmin() || isUnprivilegedInitialSubscription(incoming()));
+        && (isAdmin() || (isUnprivilegedInitialSubscription(incoming()) && isUnprivilegedInitialApproval(incoming())));
       allow update: if isValidId(providerId)
         && isValidProvider(incoming())
         && (isAdmin() || !incoming().diff(existing()).affectedKeys().hasAny([
+          'approvalStatus', 'isApproved', 'approvedAt', 'approvedBy', 'rejectedAt', 'rejectedBy',
           'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
           'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
           'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt'
         ]));
       allow delete: if isAdmin() || (isVerifiedEmail() && resource.data.email == request.auth.token.email);
+    }
+
+    function isUnprivilegedInitialApproval(data) {
+      return (!('approvalStatus' in data) || data.approvalStatus == 'pending')
+        && (!('isApproved' in data) || data.isApproved == false)
+        && !('approvedAt' in data)
+        && !('approvedBy' in data)
+        && !('rejectedAt' in data)
+        && !('rejectedBy' in data);
     }
 
     function isUnprivilegedInitialSubscription(data) {
@@ -97,7 +107,8 @@ service cloud.firestore {
           'id', 'name', 'category', 'rating', 'reviewsCount', 'priceHour', 'responseTime',
           'phone', 'lat', 'lng', 'featured', 'email', 'ownerName', 'isOffline', 'isBusy',
           'address', 'placeId', 'suburb', 'city', 'postalCode',
-          'approvalStatus', 'serviceRadiusKm', 'approvedAt',
+          'approvalStatus', 'isApproved', 'serviceRadiusKm', 'approvedAt', 'approvedBy',
+          'rejectedAt', 'rejectedBy', 'applicationDate', 'createdAt',
           'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId', 'planId',
           'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
           'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd',
@@ -118,6 +129,13 @@ service cloud.firestore {
         && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
         && (!('reviewsCount' in data) || (data.reviewsCount is number && data.reviewsCount >= 0))
         && (!('approvalStatus' in data) || (data.approvalStatus in ['pending', 'approved', 'rejected']))
+        && (!('isApproved' in data) || data.isApproved is bool)
+        && (!('approvedAt' in data) || (data.approvedAt is string && data.approvedAt.size() <= 60))
+        && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 128))
+        && (!('rejectedAt' in data) || (data.rejectedAt is string && data.rejectedAt.size() <= 60))
+        && (!('rejectedBy' in data) || (data.rejectedBy is string && data.rejectedBy.size() <= 128))
+        && (!('applicationDate' in data) || (data.applicationDate is string && data.applicationDate.size() <= 60))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60))
         && (!('serviceRadiusKm' in data) || (data.serviceRadiusKm is number && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 200))
         && (!('address' in data) || (data.address is string && data.address.size() <= 300))
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 128))

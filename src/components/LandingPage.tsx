@@ -37,8 +37,7 @@ import {
   findProviderByEmailInFirestore,
   saveContactInquiryToFirestore,
   resetPasswordWithFirebase,
-  getProvidersFromFirestore,
-  updateProviderApprovalInFirestore,
+  isVerifiedAdminUser,
   setBusinessSessionToken,
   saveProviderBankingApi,
   establishBusinessSessionFromFirebase,
@@ -46,6 +45,7 @@ import {
   verifyWhopSubscriptionApi,
   isBusinessSubscriptionActive
 } from "../firebaseService";
+import { AdminReviewModal } from "./AdminReviewModal";
 import type { User as FirebaseUser } from "firebase/auth";
 import { auth } from "../firebaseClient";
 
@@ -161,11 +161,8 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
   const [showCustomerPassword, setShowCustomerPassword] = useState(false);
   const [customerResetStatus, setCustomerResetStatus] = useState<string | null>(null);
 
-  // Admin Provider Approval state (visible only to verified admin zachmiles413@gmail.com)
+  // Admin Provider Approval state (visible only to verified admin urbandashapp@gmail.com)
   const [isAdminReviewOpen, setIsAdminReviewOpen] = useState(false);
-  const [adminProviders, setAdminProviders] = useState<BusinessProvider[]>([]);
-  const [isAdminLoading, setIsAdminLoading] = useState(false);
-  const [adminActionNotice, setAdminActionNotice] = useState<string | null>(null);
 
   // Pending Google customer sign-up waiting for mandatory password setup
   const [pendingGoogleCustomer, setPendingGoogleCustomer] = useState<FirebaseUser | null>(null);
@@ -173,55 +170,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
   const [pendingGooglePhone, setPendingGooglePhone] = useState("");
   const [showPendingGooglePassword, setShowPendingGooglePassword] = useState(false);
 
-  const isAdminUser = (googleUser?.email || "").trim().toLowerCase() === "zachmiles413@gmail.com";
-
-  const loadAdminProviders = async () => {
-    setIsAdminLoading(true);
-    setAdminActionNotice(null);
-    let localList: BusinessProvider[] = [];
-    try {
-      const saved = localStorage.getItem("service_map_registered_businesses");
-      if (saved) localList = JSON.parse(saved);
-    } catch {
-      localList = [];
-    }
-    const remoteList = await getProvidersFromFirestore().catch(() => []);
-    const map = new Map<string, BusinessProvider>();
-    [...localList, ...remoteList].forEach((p) => {
-      if (!p || !p.id) return;
-      const existing = map.get(p.id);
-      map.set(p.id, existing ? { ...existing, ...p } : p);
-    });
-    setAdminProviders(Array.from(map.values()));
-    setIsAdminLoading(false);
-  };
-
-  const handleAdminApproval = async (providerId: string, status: "approved" | "rejected") => {
-    setAdminActionNotice(null);
-    const approvedAt = status === "approved" ? new Date().toISOString() : undefined;
-    setAdminProviders((prev) =>
-      prev.map((p) => (p.id === providerId ? { ...p, approvalStatus: status, approvedAt } : p))
-    );
-    try {
-      const saved = localStorage.getItem("service_map_registered_businesses");
-      if (saved) {
-        const list: BusinessProvider[] = JSON.parse(saved);
-        const updated = list.map((p) =>
-          p.id === providerId ? { ...p, approvalStatus: status, approvedAt } : p
-        );
-        localStorage.setItem("service_map_registered_businesses", JSON.stringify(updated));
-        window.dispatchEvent(new Event("businesses-updated"));
-      }
-    } catch {
-      // ignore storage failure
-    }
-    const ok = await updateProviderApprovalInFirestore(providerId, status);
-    setAdminActionNotice(
-      ok
-        ? `Provider status updated to ${status}.`
-        : `Updated locally (${status}); Firestore sync could not complete.`
-    );
-  };
+  const isAdminUser = isVerifiedAdminUser(googleUser);
 
   const handleForgotCustomerPassword = async () => {
     setCustomerResetStatus(null);
@@ -287,7 +236,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         } catch (e) {
           console.error(e);
         }
-        if (hasLocal || hasCurrent) {
+        if (isVerifiedAdminUser(fbUser) || hasLocal || hasCurrent) {
           setGoogleUser(fbUser);
           return;
         }
@@ -1053,6 +1002,9 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         ...(resolvedCity ? { city: sanitizeClientString(resolvedCity) } : {}),
         ...(resolvedPostalCode ? { postalCode: sanitizeClientString(resolvedPostalCode) } : {}),
         approvalStatus: "pending",
+        isApproved: false,
+        applicationDate: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
         serviceRadiusKm: 25,
         hasBankingDetails: true,
         bookingRestrictionPolicy: "payment_required",
@@ -2097,6 +2049,17 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                 >
                   Contact
                 </button>
+                {isAdminUser && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAdminReviewOpen(true);
+                    }}
+                    className="text-[10px] font-bold text-emerald-300 tracking-[0.2em] uppercase hover:text-white transition-colors cursor-pointer border-none bg-transparent p-0 m-0 outline-none"
+                  >
+                    Admin Review
+                  </button>
+                )}
               </div>
             </div>
 
@@ -3411,7 +3374,6 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         type="button"
                         onClick={() => {
                           setIsGoogleAuthOpen(false);
-                          loadAdminProviders();
                           setIsAdminReviewOpen(true);
                         }}
                         className="w-full py-3 rounded-2xl border border-black/15 text-black hover:bg-neutral-50 text-xs font-bold uppercase tracking-wider cursor-pointer bg-transparent transition-colors"
@@ -4093,97 +4055,12 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         )}
       </AnimatePresence>
 
-      {/* Admin Provider Approval Modal (Admin Email Only) */}
-      <AnimatePresence>
-        {isAdminReviewOpen && isAdminUser && (
-          <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsAdminReviewOpen(false)}
-              className="absolute inset-0 bg-black/55 backdrop-blur-md"
-            />
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0, y: 15 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 15 }}
-              className="relative w-full max-w-2xl bg-white rounded-[2rem] p-7 border border-black/10 shadow-[0_40px_100px_-20px_rgba(0,0,0,0.25)] z-10 text-left max-h-[82vh] flex flex-col overflow-hidden"
-            >
-              <div className="flex items-center justify-between pb-4 border-b border-black/8 mb-4 shrink-0">
-                <div>
-                  <span className="text-[11px] font-semibold text-black/45 block mb-0.5">Admin Verification Queue</span>
-                  <h2 className="text-xl font-bold tracking-tight text-black font-heading">Provider Approvals</h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsAdminReviewOpen(false)}
-                  className="p-2 rounded-full hover:bg-black/5 text-black/40 hover:text-black cursor-pointer border-none bg-transparent"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {adminActionNotice && (
-                <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 shrink-0">
-                  {adminActionNotice}
-                </div>
-              )}
-
-              <div className="flex-1 overflow-y-auto space-y-3 pr-1">
-                {isAdminLoading ? (
-                  <p className="text-xs text-black/50 py-10 text-center font-medium">Loading registered providers...</p>
-                ) : adminProviders.length === 0 ? (
-                  <p className="text-xs text-black/50 py-10 text-center font-medium">No registered providers found.</p>
-                ) : (
-                  adminProviders.map((prov) => (
-                    <div
-                      key={prov.id}
-                      className="p-4 rounded-2xl border border-black/8 bg-neutral-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-sm text-black truncate">{prov.name}</span>
-                          <span
-                            className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
-                              prov.approvalStatus === "pending"
-                                ? "bg-amber-100 text-amber-800"
-                                : prov.approvalStatus === "rejected"
-                                  ? "bg-red-100 text-red-700"
-                                  : "bg-emerald-100 text-emerald-800"
-                            }`}
-                          >
-                            {prov.approvalStatus || "approved"}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-black/60 font-medium mt-0.5 capitalize">
-                          {prov.category} • {prov.priceHour > 0 ? `$${prov.priceHour}/hr` : "Price set per job"} • {prov.ownerName || "Owner"} ({prov.email || "No email"})
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleAdminApproval(prov.id, "approved")}
-                          className="px-3 py-1.5 rounded-xl bg-black text-white text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-800 cursor-pointer border-none"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleAdminApproval(prov.id, "rejected")}
-                          className="px-3 py-1.5 rounded-xl border border-red-200 text-red-600 text-[11px] font-bold uppercase tracking-wider hover:bg-red-50 cursor-pointer bg-white"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      {/* Admin Provider Approval Modal (Verified Admin Email Only) */}
+      <AdminReviewModal
+        isOpen={isAdminReviewOpen && isAdminUser}
+        onClose={() => setIsAdminReviewOpen(false)}
+        adminUser={googleUser}
+      />
     </div>
   );
 }

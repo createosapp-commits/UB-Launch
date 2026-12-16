@@ -333,7 +333,7 @@ async function startServer() {
     session: SignedSessionPayload | null;
   }
 
-  const ADMIN_EMAIL = "zachmiles413@gmail.com";
+  const ADMIN_EMAIL = "urbandashapp@gmail.com";
 
   function hashPasswordScrypt(plain: string): string {
     const salt = crypto.randomBytes(16).toString("hex");

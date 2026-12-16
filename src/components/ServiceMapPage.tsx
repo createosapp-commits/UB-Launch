@@ -42,6 +42,7 @@ import {
   Landmark,
   FileCheck,
   ShieldAlert,
+  ShieldCheck,
   CalendarClock,
   Trash2
 } from "lucide-react";
@@ -94,8 +95,12 @@ import {
   submitPaymentArrangementApi,
   checkBookingEligibilityApi,
   createVerifiedBookingApi,
-  BookingEligibilityResult
+  BookingEligibilityResult,
+  isVerifiedAdminUser
 } from "../firebaseService";
+import { AdminReviewModal } from "./AdminReviewModal";
+import type { User as FirebaseUser } from "firebase/auth";
+import { auth } from "../firebaseClient";
 import {
   loadLocalReviews,
   saveLocalReview,
@@ -1261,6 +1266,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     return null; // Return null by default to force account registration/login
   });
 
+  // Live Firebase Auth user used strictly for verified admin gating (urbandashapp@gmail.com)
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(() => auth.currentUser);
+  const [isAdminReviewOpen, setIsAdminReviewOpen] = useState(false);
+  const isAdminUser = isVerifiedAdminUser(firebaseUser);
+
   // Auth states for Google sign-up (with required password) & Manual Sign-Up / Login
   const [authTabMode, setAuthTabMode] = useState<"register" | "login">("register");
   const [manualName, setManualName] = useState("");
@@ -1504,7 +1514,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   // Automatically sync active Firebase Google session on load/refresh ONLY when signup (password) is already completed
   useEffect(() => {
     const unsubscribe = subscribeToAuthState(async (fbUser) => {
-      if (!fbUser || fbUser.isAnonymous) return;
+      if (!fbUser || fbUser.isAnonymous) {
+        setFirebaseUser(null);
+        return;
+      }
+      setFirebaseUser(fbUser);
 
       const fbEmail = (fbUser.email || "").trim().toLowerCase();
       const accounts = getStoredClientAccounts();
@@ -2350,7 +2364,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
   const localizedProviders = useMemo(() => {
     return allProviders
-      .filter((p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected" && isValidCoordinate(p.lat, p.lng))
+      .filter((p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected" && p.isApproved !== false && isValidCoordinate(p.lat, p.lng))
       .map((p) => {
         const activeBooking = customerBookings.find(
           (b) => b.providerName === p.name && (b.status === "en_route" || b.status === "in_progress")
@@ -2379,7 +2393,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   // Compute actual road driving distances & ETAs via Google Routes API when customer or provider location changes
   useEffect(() => {
     const validProviders = allProviders.filter(
-      (p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected"
+      (p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected" && p.isApproved !== false
     );
 
     if (!isValidCoordinate(userLocation.lat, userLocation.lng) || validProviders.length === 0) {
@@ -6850,6 +6864,28 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 Location Settings
               </span>
             </button>
+
+            {/* Admin Review (Strictly visible only to verified admin urbandashapp@gmail.com) */}
+            {isAdminUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAdminReviewOpen(true);
+                  setChatModelOpen(false);
+                }}
+                aria-label="Admin Review"
+                className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${
+                  isAdminReviewOpen
+                    ? "bg-emerald-600 text-white shadow-md"
+                    : "text-emerald-700 hover:text-emerald-900 hover:bg-emerald-500/10"
+                }`}
+              >
+                <ShieldCheck size={16} className="md:w-[18px] md:h-[18px]" />
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                  Admin Review
+                </span>
+              </button>
+            )}
           </div>
 
           {/* User profile capsule bottom icon */}
@@ -7794,6 +7830,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
           onClose={() => setReviewBookingTarget(null)}
         />
       )}
+
+      {/* Admin Provider Approval Dashboard (Verified Admin Email Only) */}
+      <AdminReviewModal
+        isOpen={isAdminReviewOpen && isAdminUser}
+        onClose={() => setIsAdminReviewOpen(false)}
+        adminUser={firebaseUser}
+      />
 
     </div>
   );

@@ -41,8 +41,14 @@ export interface BusinessProvider {
   isBusy?: boolean;
   address?: string;
   approvalStatus?: 'pending' | 'approved' | 'rejected';
+  isApproved?: boolean;
   serviceRadiusKm?: number;
   approvedAt?: string;
+  approvedBy?: string;
+  rejectedAt?: string;
+  rejectedBy?: string;
+  applicationDate?: string;
+  createdAt?: string;
   planName?: string;
   planAmount?: number;
   monthlyPrice?: number;

@@ -291,9 +291,20 @@ export async function saveProviderToFirestore(provider: BusinessProvider): Promi
       isOffline: Boolean(provider.isOffline),
       isBusy: Boolean(provider.isBusy),
       address: String(provider.address || "").slice(0, 300),
-      approvalStatus: provider.approvalStatus || "approved",
       serviceRadiusKm: typeof provider.serviceRadiusKm === "number" ? Math.max(1, Math.min(200, provider.serviceRadiusKm)) : 25
     };
+    if (provider.approvalStatus) {
+      payload.approvalStatus = provider.approvalStatus;
+    }
+    if (typeof provider.isApproved === "boolean") {
+      payload.isApproved = provider.isApproved;
+    }
+    if (provider.applicationDate) {
+      payload.applicationDate = String(provider.applicationDate).slice(0, 60);
+    }
+    if (provider.createdAt) {
+      payload.createdAt = String(provider.createdAt).slice(0, 60);
+    }
     if (isValidCoordinate(provider.lat, provider.lng)) {
       payload.lat = provider.lat;
       payload.lng = provider.lng;
@@ -347,23 +358,108 @@ export async function saveProviderToFirestore(provider: BusinessProvider): Promi
 /**
  * Updates a business provider approval status (Admin review workflow)
  */
+export interface WhopPaymentRecord {
+  id: string;
+  eventType?: string;
+  paymentStatus?: string;
+  subscriptionStatus?: string;
+  providerEmail?: string;
+  providerId?: string;
+  firebaseUid?: string;
+  whopPaymentId?: string;
+  whopMembershipId?: string;
+  planId?: string;
+  nextBillingDate?: string;
+  subscriptionEndDate?: string;
+  cancelAtPeriodEnd?: boolean;
+  verifiedAt?: string;
+  updatedAt?: string;
+}
+
+export function isVerifiedAdminUser(fbUser: User | null | undefined): boolean {
+  if (!fbUser || fbUser.isAnonymous) return false;
+  const fbEmail = String(fbUser.email || "").trim().toLowerCase();
+  return Boolean(fbUser.emailVerified === true && fbEmail === ADMIN_EMAIL_ADDR);
+}
+
+/**
+ * Fetches verified Whop webhook payment records from the existing whop_payments collection (Admin only).
+ */
+export async function getWhopPaymentsFromFirestore(): Promise<WhopPaymentRecord[]> {
+  if (!isVerifiedAdminUser(auth.currentUser)) {
+    return [];
+  }
+  try {
+    const snapshot = await getDocs(collection(db, "whop_payments"));
+    return snapshot.docs.map((d) => {
+      const data = d.data() as Record<string, any>;
+      return {
+        id: d.id,
+        eventType: typeof data.eventType === "string" ? data.eventType : undefined,
+        paymentStatus: typeof data.paymentStatus === "string" ? data.paymentStatus : undefined,
+        subscriptionStatus: typeof data.subscriptionStatus === "string" ? data.subscriptionStatus : undefined,
+        providerEmail: typeof data.providerEmail === "string" ? data.providerEmail.trim().toLowerCase() : undefined,
+        providerId: typeof data.providerId === "string" ? data.providerId : undefined,
+        firebaseUid: typeof data.firebaseUid === "string" ? data.firebaseUid : undefined,
+        whopPaymentId: typeof data.whopPaymentId === "string" ? data.whopPaymentId : undefined,
+        whopMembershipId: typeof data.whopMembershipId === "string" ? data.whopMembershipId : undefined,
+        planId: typeof data.planId === "string" ? data.planId : undefined,
+        nextBillingDate: typeof data.nextBillingDate === "string" ? data.nextBillingDate : undefined,
+        subscriptionEndDate: typeof data.subscriptionEndDate === "string" ? data.subscriptionEndDate : undefined,
+        cancelAtPeriodEnd: data.cancelAtPeriodEnd !== undefined ? Boolean(data.cancelAtPeriodEnd) : undefined,
+        verifiedAt: typeof data.verifiedAt === "string" ? data.verifiedAt : undefined,
+        updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : undefined
+      };
+    });
+  } catch (error) {
+    console.warn("Error loading verified Whop payments from Firestore:", error);
+    return [];
+  }
+}
+
+/**
+ * Updates a business provider approval status (Admin review workflow)
+ */
 export async function updateProviderApprovalInFirestore(
   providerId: string,
   approvalStatus: "pending" | "approved" | "rejected"
-): Promise<boolean> {
+): Promise<{ ok: boolean; error?: string; timestamp?: string; adminEmail?: string }> {
   const safeId = providerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
-  if (!safeId) return false;
+  if (!safeId) return { ok: false, error: "Invalid provider ID." };
+
+  const currentUser = auth.currentUser;
+  if (!isVerifiedAdminUser(currentUser)) {
+    return {
+      ok: false,
+      error: "Unauthorized: only verified administrator urbandashapp@gmail.com can approve or reject businesses."
+    };
+  }
+
+  const adminEmail = ADMIN_EMAIL_ADDR;
+  const nowIso = new Date().toISOString();
+
   try {
     const ref = doc(db, "providers", safeId);
-    const payload: Record<string, any> = { approvalStatus };
+    const payload: Record<string, any> = {
+      approvalStatus,
+      isApproved: approvalStatus === "approved",
+      updatedAt: nowIso
+    };
     if (approvalStatus === "approved") {
-      payload.approvedAt = new Date().toISOString();
+      payload.approvedAt = nowIso;
+      payload.approvedBy = adminEmail;
+    } else if (approvalStatus === "rejected") {
+      payload.rejectedAt = nowIso;
+      payload.rejectedBy = adminEmail;
     }
     await setDoc(ref, payload, { merge: true });
-    return true;
-  } catch (error) {
+    return { ok: true, timestamp: nowIso, adminEmail };
+  } catch (error: any) {
     console.warn("Error updating provider approval in Firestore:", error);
-    return false;
+    return {
+      ok: false,
+      error: error?.message || "Firestore rejected the approval update. Check admin permissions and deployed rules."
+    };
   }
 }
 
@@ -414,10 +510,17 @@ export async function getProvidersFromFirestore(): Promise<BusinessProvider[]> {
         approvalStatus: data.approvalStatus === "pending" || data.approvalStatus === "rejected" || data.approvalStatus === "approved"
           ? data.approvalStatus
           : "approved",
+        isApproved: typeof data.isApproved === "boolean" ? data.isApproved : undefined,
         serviceRadiusKm: typeof data.serviceRadiusKm === "number" ? data.serviceRadiusKm : 25,
         approvedAt: data.approvedAt || undefined,
+        approvedBy: typeof data.approvedBy === "string" ? data.approvedBy : undefined,
+        rejectedAt: typeof data.rejectedAt === "string" ? data.rejectedAt : undefined,
+        rejectedBy: typeof data.rejectedBy === "string" ? data.rejectedBy : undefined,
+        applicationDate: typeof data.applicationDate === "string" ? data.applicationDate : undefined,
+        createdAt: typeof data.createdAt === "string" ? data.createdAt : undefined,
         subscriptionStatus: data.subscriptionStatus || undefined,
         paymentStatus: data.paymentStatus || undefined,
+        paymentReference: typeof data.paymentReference === "string" ? data.paymentReference : undefined,
         whopPaymentId: data.whopPaymentId || undefined,
         whopMembershipId: data.whopMembershipId || undefined,
         planId: data.planId || undefined,
@@ -912,7 +1015,7 @@ export async function notifyClientJobDone(
 
 // --- CLIENT-SDK BUSINESS BANKING, DIRECT INVOICING & BOOKING RESTRICTION HELPERS ---
 
-const ADMIN_EMAIL_ADDR = "zachmiles413@gmail.com";
+const ADMIN_EMAIL_ADDR = "urbandashapp@gmail.com";
 const LOCAL_BANKING_PREFIX = "service_map_provider_banking_";
 const LOCAL_INVOICES_KEY = "service_map_invoices";
 
