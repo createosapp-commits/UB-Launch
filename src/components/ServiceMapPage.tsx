@@ -2274,18 +2274,28 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setConfirmClearHistory(false);
   }, [hiddenBookingsStorageKey]);
 
-  const isPastBookingStatus = (status: Booking["status"]) =>
-    status === "completed" || status === "cancelled" || status === "declined";
+  const isPastBooking = (b: Booking, nowMs: number = currentNowMs): boolean => {
+    if (b.status === "completed" || b.status === "cancelled" || b.status === "declined") {
+      return true;
+    }
+    const scheduledMs =
+      typeof b.scheduledAtMs === "number" && Number.isFinite(b.scheduledAtMs) && b.scheduledAtMs > 0
+        ? b.scheduledAtMs
+        : b.scheduledAt && !Number.isNaN(Date.parse(b.scheduledAt))
+          ? Date.parse(b.scheduledAt)
+          : 0;
+    return scheduledMs > 0 && scheduledMs < nowMs;
+  };
 
   const visibleCustomerBookings = useMemo(() => {
     if (hiddenBookingIds.length === 0) return customerBookings;
     const hiddenSet = new Set(hiddenBookingIds);
-    return customerBookings.filter((b) => !(isPastBookingStatus(b.status) && hiddenSet.has(b.id)));
-  }, [customerBookings, hiddenBookingIds]);
+    return customerBookings.filter((b) => !(isPastBooking(b, currentNowMs) && hiddenSet.has(b.id)));
+  }, [customerBookings, hiddenBookingIds, currentNowMs]);
 
   const removableHistoryBookings = useMemo(
-    () => visibleCustomerBookings.filter((b) => isPastBookingStatus(b.status)),
-    [visibleCustomerBookings]
+    () => visibleCustomerBookings.filter((b) => isPastBooking(b, currentNowMs)),
+    [visibleCustomerBookings, currentNowMs]
   );
 
   const handleRemoveBookingFromHistory = (bookingId: string) => {
@@ -5747,14 +5757,16 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <MessageSquare size={12} className="stroke-[3]" /> Message
                       </button>
 
-                      {b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined" ? (
+                      {b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined" && (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
                           className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-red-600 bg-red-50 hover:bg-red-100/50 active:bg-red-100 border border-red-200/40 hover:border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <X size={12} className="stroke-[3]" /> Cancel Booking
                         </button>
-                      ) : (
+                      )}
+
+                      {isPastBooking(b, currentNowMs) && (
                         <button
                           type="button"
                           onClick={() => handleRemoveBookingFromHistory(b.id)}
