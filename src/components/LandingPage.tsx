@@ -1537,23 +1537,21 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
             >
               Contact
             </a>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
+            <button
+              type="button"
+              onClick={() => {
                 setIsMenuOpen(false);
                 setGoogleAuthError("");
                 setIsGoogleAuthOpen(true);
               }}
-              className="text-sm font-medium py-2.5 text-[#1A1830]/85 hover:text-[#1A1830] border-b border-[#1A1830]/8 transition-all flex items-center gap-2"
+              className="w-full text-left text-sm font-medium py-2.5 text-[#1A1830]/85 hover:text-[#1A1830] border-0 border-b border-solid border-[#1A1830]/8 bg-transparent transition-all flex items-center gap-2 cursor-pointer"
             >
               <GoogleIcon className="w-4 h-4 shrink-0" />
               <span>{googleUser ? `Account (${googleUser.displayName?.split(" ")[0] || googleUser.email})` : "Sign In with Google"}</span>
-            </a>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 setIsMenuOpen(false);
                 setLoginEmail("");
                 setLoginPassword("");
@@ -1561,10 +1559,10 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                 setModalMode("login");
                 setIsRegisterOpen(true);
               }}
-              className="text-sm font-medium py-2.5 text-[#1A1830]/70 hover:text-[#1A1830] border-b border-[#1A1830]/8 transition-all flex items-center gap-1.5"
+              className="w-full text-left text-sm font-medium py-2.5 text-[#1A1830]/70 hover:text-[#1A1830] border-0 border-b border-solid border-[#1A1830]/8 bg-transparent transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Lock size={12} className="opacity-50" /> Business login
-            </a>
+            </button>
             <GlassButton
               onClick={() => {
                 setIsMenuOpen(false);

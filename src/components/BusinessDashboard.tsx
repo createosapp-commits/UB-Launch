@@ -1445,8 +1445,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
             </div>
             <p className="text-xs text-black/45 font-medium mt-0.5 capitalize">
               {currentBusiness.category} <span aria-hidden="true">/</span> Partner Dashboard{" "}
-              {currentBusiness.approvalStatus === "pending" && (
-                <span className="text-amber-700 font-semibold">• Pending Approval</span>
+              {(currentBusiness.approvalStatus === "pending" || currentBusiness.approvalStatus === "pending_review") && (
+                <span className="text-amber-700 font-semibold">
+                  • {currentBusiness.approvalStatus === "pending_review" ? "Pending Review" : "Pending Approval"}
+                </span>
               )}
               {currentBusiness.approvalStatus === "rejected" && (
                 <span className="text-red-600 font-semibold">• Listing Rejected</span>
@@ -1772,7 +1774,25 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-black/55">
                                     <span className="font-bold text-black">{b.serviceName}</span>
                                     <span aria-hidden="true">/</span>
-                                    <span className="font-semibold text-blue-700">Upcoming Accepted Job</span>
+                                    <span
+                                      className={`font-semibold ${
+                                        b.status === "pending"
+                                          ? "text-amber-700"
+                                          : b.status === "declined" || b.status === "cancelled"
+                                          ? "text-red-700"
+                                          : "text-blue-700"
+                                      }`}
+                                    >
+                                      {b.status === "pending"
+                                        ? "Pending Acceptance"
+                                        : b.status === "en_route"
+                                        ? "Upcoming • En Route"
+                                        : b.status === "in_progress"
+                                        ? "In Progress"
+                                        : b.status === "completed"
+                                        ? "Completed"
+                                        : "Upcoming Accepted Job"}
+                                    </span>
                                     {b.clientName && (
                                       <>
                                         <span aria-hidden="true">/</span>
@@ -1795,14 +1815,35 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                  <button
-                                    type="button"
-                                    disabled={!startGate.allowed}
-                                    onClick={() => handleUpdateBookingStatus(b.id, "in_progress")}
-                                    className="px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 border border-black/15 bg-black/5 text-black disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
-                                  >
-                                    <Layers size={14} /> Start Job
-                                  </button>
+                                  {b.status === "pending" ? (
+                                    <>
+                                      <GlassButton
+                                        id={`accept-upcoming-bk-${b.id}`}
+                                        onClick={() => handleUpdateBookingStatus(b.id, "accepted")}
+                                        glassColor="rgba(0, 0, 0, 0.05)"
+                                        className="px-4 py-2 text-xs font-black uppercase text-black border border-black/20 hover:border-black cursor-pointer flex items-center justify-center gap-1 shadow-sm"
+                                      >
+                                        <Check size={14} /> Accept Job
+                                      </GlassButton>
+                                      <GlassButton
+                                        id={`decline-upcoming-bk-${b.id}`}
+                                        onClick={() => handleDeclineBooking(b.id)}
+                                        glassColor="rgba(239, 68, 68, 0.1)"
+                                        className="px-4 py-2 text-xs font-extrabold uppercase text-red-600 border border-red-500/20 hover:border-red-600 cursor-pointer flex items-center justify-center gap-1"
+                                      >
+                                        <X size={14} /> Decline
+                                      </GlassButton>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={!startGate.allowed}
+                                      onClick={() => handleUpdateBookingStatus(b.id, "in_progress")}
+                                      className="px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 border border-black/15 bg-black/5 text-black disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                    >
+                                      <Layers size={14} /> Start Job
+                                    </button>
+                                  )}
                                   {(!effectiveInv || effectiveInv.status === "void") && (
                                     <GlassButton
                                       onClick={() => openCreateInvoiceModal(b)}
@@ -2561,7 +2602,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         />
                         <button
                           type="submit"
-                          className="p-3.5 rounded-2xl bg-black text-white hover:bg-neutral-800 transition-colors flex items-center justify-center cursor-pointer shadow-sm border-none bg-transparent"
+                          aria-label="Send message"
+                          className="p-3.5 rounded-2xl bg-black text-white hover:bg-neutral-800 transition-colors flex items-center justify-center cursor-pointer shadow-sm border-none"
                         >
                           <Send size={15} />
                         </button>
