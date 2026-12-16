@@ -99,6 +99,7 @@ import {
   getBusinessSessionToken,
   verifyWhopSubscriptionApi,
   cancelWhopSubscriptionApi,
+  submitCancellationRequestInFirestore,
   resetPasswordWithFirebase
 } from "../firebaseService";
 import { auth } from "../firebaseClient";
@@ -210,6 +211,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   const [isSyncingSubscription, setIsSyncingSubscription] = useState(false);
   const [isCancellingSubscription, setIsCancellingSubscription] = useState(false);
   const [showCancelSubscriptionConfirm, setShowCancelSubscriptionConfirm] = useState(false);
+  const [cancellationReason, setCancellationReason] = useState("");
   const [subscriptionStatusMsg, setSubscriptionStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isSendingPasswordReset, setIsSendingPasswordReset] = useState(false);
   const [accountSecurityMsg, setAccountSecurityMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -3147,7 +3149,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   </div>
                 </section>
 
-                {/* SECTION 3: SUBSCRIPTION & BILLING (Whop Sync & Cancellation) */}
+                {/* SECTION 3: SUBSCRIPTION CANCELLATION REQUEST */}
                 <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-5">
                   <div className="border-b border-black/5 pb-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -3156,23 +3158,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       </div>
                       <div>
                         <h3 className="text-lg font-black tracking-tight text-black font-heading leading-tight">
-                          Subscription & Billing
+                          Subscription Cancellation Request
                         </h3>
                         <p className="text-xs text-black/45 font-medium mt-0.5">
-                          Manage your UrbanDash monthly partner membership powered by Whop.
+                          Request to cancel your UrbanDash subscription and tell us why you are leaving.
                         </p>
                       </div>
                     </div>
-
-                    <button
-                      type="button"
-                      onClick={handleSyncWhopSubscription}
-                      disabled={isSyncingSubscription}
-                      className="px-3.5 py-2 rounded-xl border border-black/10 hover:border-black bg-white text-xs font-bold text-black flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                    >
-                      <RefreshCw size={12} className={isSyncingSubscription ? "animate-spin" : ""} />
-                      <span>{isSyncingSubscription ? "Syncing..." : "Sync with Whop"}</span>
-                    </button>
                   </div>
 
                   {subscriptionStatusMsg && (
@@ -3189,101 +3181,137 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   )}
 
                   {(() => {
-                    const isCancelled = currentBusiness.subscriptionStatus === "cancelled" || currentBusiness.cancelAtPeriodEnd;
-                    const monthlyPriceValue = typeof currentBusiness.monthlyPrice === "number" ? currentBusiness.monthlyPrice : 499;
-                    const currencyCode = currentBusiness.subscriptionCurrency || "ZAR";
-                    const formattedPrice = currencyCode === "ZAR" ? `R${monthlyPriceValue}/mo` : `${currencyCode} ${monthlyPriceValue}/mo`;
-                    const billingDateIso = currentBusiness.subscriptionEndDate || currentBusiness.nextBillingDate;
-                    const billingDateDisplay = billingDateIso && !Number.isNaN(Date.parse(billingDateIso))
-                      ? new Date(billingDateIso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
-                      : "Monthly Cycle";
+                    const hasPendingRequest =
+                      currentBusiness.cancellationRequested &&
+                      currentBusiness.cancellationRequestStatus === "pending";
+
+                    if (hasPendingRequest) {
+                      const requestedDate =
+                        currentBusiness.cancellationRequestedAt &&
+                        !Number.isNaN(Date.parse(currentBusiness.cancellationRequestedAt))
+                          ? new Date(currentBusiness.cancellationRequestedAt).toLocaleString("en-ZA", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit"
+                            })
+                          : "Recently";
+
+                      return (
+                        <div className="p-4 sm:p-5 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-amber-900">
+                              <Clock size={14} /> Cancellation Request Pending Review
+                            </span>
+                            <span className="text-[11px] font-semibold text-amber-800/80">
+                              Submitted {requestedDate}
+                            </span>
+                          </div>
+                          <p className="text-xs text-amber-900/90 font-medium leading-relaxed">
+                            We have received your request to cancel your subscription. Our team will review it and confirm once processed.
+                          </p>
+                          {currentBusiness.cancellationReason && (
+                            <div className="p-3 rounded-xl bg-white/75 border border-amber-200/70 text-xs text-black/80">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-black/45 block mb-1">
+                                Reason Provided
+                              </span>
+                              <p className="font-medium whitespace-pre-wrap">{currentBusiness.cancellationReason}</p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
 
                     return (
-                      <div className="space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                          <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8">
-                            <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">Plan</span>
-                            <span className="text-sm font-black text-black mt-1 block">
-                              {currentBusiness.planName || "UrbanDash Partner Monthly"}
-                            </span>
-                          </div>
-                          <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8">
-                            <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">Status</span>
-                            <span className={`inline-flex items-center gap-1.5 text-sm font-black mt-1 capitalize ${
-                              isCancelled ? "text-amber-700" : "text-emerald-700"
-                            }`}>
-                              {isCancelled ? "Cancelled (Active Until End Date)" : (currentBusiness.subscriptionStatus || "Active")}
-                            </span>
-                          </div>
-                          <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8">
-                            <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">Monthly Price</span>
-                            <span className="text-sm font-black text-black mt-1 block tabular-nums">
-                              {formattedPrice}
-                            </span>
-                          </div>
-                          <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8">
-                            <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">
-                              {isCancelled ? "Subscription End Date" : "Next Billing Date"}
-                            </span>
-                            <span className="text-sm font-black text-black mt-1 block tabular-nums">
-                              {billingDateDisplay}
-                            </span>
+                      <form
+                        className="space-y-4"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setSubscriptionStatusMsg(null);
+                          const trimmed = cancellationReason.trim();
+                          if (trimmed.length < 5) {
+                            setSubscriptionStatusMsg({
+                              type: "error",
+                              text: "Please tell us why you want to cancel your subscription (at least 5 characters)."
+                            });
+                            return;
+                          }
+                          setIsCancellingSubscription(true);
+                          const res = await submitCancellationRequestInFirestore(currentBusiness, trimmed);
+                          setIsCancellingSubscription(false);
+                          if (!res.ok) {
+                            setSubscriptionStatusMsg({
+                              type: "error",
+                              text: res.error || "Could not submit your cancellation request. Please try again."
+                            });
+                            return;
+                          }
+                          const updatedBiz: BusinessProvider = {
+                            ...currentBusiness,
+                            cancellationRequested: true,
+                            cancellationReason: res.reason || trimmed,
+                            cancellationRequestedAt: res.requestedAt || new Date().toISOString(),
+                            cancellationRequestedByEmail:
+                              res.requestedByEmail || currentBusiness.email?.trim().toLowerCase(),
+                            cancellationRequestStatus: "pending",
+                            updatedAt: res.requestedAt || new Date().toISOString()
+                          };
+                          setCurrentBusiness(updatedBiz);
+                          try {
+                            const saved = localStorage.getItem("service_map_registered_businesses");
+                            const list: BusinessProvider[] = saved ? JSON.parse(saved) : [];
+                            const idx = list.findIndex((b) => b.id === updatedBiz.id);
+                            if (idx >= 0) {
+                              list[idx] = { ...list[idx], ...updatedBiz };
+                            } else {
+                              list.push(updatedBiz);
+                            }
+                            localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
+                            window.dispatchEvent(new Event("businesses-updated"));
+                          } catch {
+                            // Ignore local storage errors
+                          }
+                          setCancellationReason("");
+                          setSubscriptionStatusMsg({
+                            type: "success",
+                            text: "Your cancellation request has been submitted successfully. We will review your request and follow up shortly."
+                          });
+                        }}
+                      >
+                        <div className="space-y-2">
+                          <label
+                            htmlFor="cancellation-reason"
+                            className="text-xs font-bold text-black/80 block"
+                          >
+                            Reason for cancelling your subscription <span className="text-red-600">*</span>
+                          </label>
+                          <textarea
+                            id="cancellation-reason"
+                            rows={4}
+                            required
+                            maxLength={1000}
+                            value={cancellationReason}
+                            onChange={(e) => setCancellationReason(e.target.value)}
+                            placeholder="Please let us know why you would like to cancel your subscription..."
+                            className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black resize-y"
+                          />
+                          <div className="flex items-center justify-between text-[11px] text-black/45 font-medium">
+                            <span>Your subscription stays active until your request is reviewed.</span>
+                            <span className="tabular-nums">{cancellationReason.length}/1000</span>
                           </div>
                         </div>
 
-                        {isCancelled ? (
-                          <div className="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs font-semibold text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <span>
-                              Your monthly subscription has been cancelled. Your business dashboard access remains active until {billingDateDisplay}.
-                            </span>
-                            <a
-                              href="https://whop.com/checkout/plan_ciPWdvzXBOLnY"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-4 py-2 rounded-xl bg-black text-white text-[11px] font-bold uppercase tracking-wider no-underline shrink-0 text-center"
-                            >
-                              Renew on Whop
-                            </a>
-                          </div>
-                        ) : !showCancelSubscriptionConfirm ? (
-                          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                            <p className="text-xs text-black/50 font-medium">
-                              Need to pause or stop recurring monthly billing? You can cancel anytime from here.
-                            </p>
-                            <button
-                              type="button"
-                              onClick={() => setShowCancelSubscriptionConfirm(true)}
-                              className="px-5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold uppercase tracking-wider cursor-pointer transition-colors"
-                            >
-                              Cancel Subscription
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="p-4 rounded-2xl bg-red-50/60 border border-red-200 space-y-3">
-                            <p className="text-xs font-bold text-red-900 leading-relaxed">
-                              Confirm monthly subscription cancellation through Whop. Your subscription will not renew after {billingDateDisplay}.
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                type="button"
-                                disabled={isCancellingSubscription}
-                                onClick={handleCancelWhopSubscription}
-                                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none disabled:opacity-60"
-                              >
-                                {isCancellingSubscription ? "Cancelling with Whop..." : "Confirm Cancel Subscription"}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isCancellingSubscription}
-                                onClick={() => setShowCancelSubscriptionConfirm(false)}
-                                className="px-4 py-2 rounded-xl bg-white border border-black/10 text-xs font-bold text-black/70 hover:text-black cursor-pointer"
-                              >
-                                Keep Subscription
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="submit"
+                            disabled={isCancellingSubscription}
+                            className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none transition-colors disabled:opacity-60"
+                          >
+                            {isCancellingSubscription ? "Submitting Request..." : "Submit Cancellation Request"}
+                          </button>
+                        </div>
+                      </form>
                     );
                   })()}
                 </section>

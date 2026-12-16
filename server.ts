@@ -2270,6 +2270,126 @@ async function startServer() {
     }
   );
 
+  // Send subscription cancellation request email to administrator inbox
+  app.post("/api/subscription/cancellation-request", async (req: Request, res: Response) => {
+    try {
+      const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, any>;
+      const businessId = String(body.businessId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+      const businessName = String(body.businessName || "Unknown Business").trim().slice(0, 120);
+      const businessEmail = String(body.businessEmail || "").trim().toLowerCase().slice(0, 128);
+      const ownerName = String(body.ownerName || "").trim().slice(0, 100);
+      const reason = String(body.reason || "").trim().slice(0, 1000);
+      const requestedAt = String(body.requestedAt || new Date().toISOString()).trim().slice(0, 60);
+
+      if (!businessId || reason.length < 5) {
+        return res.status(400).json({
+          ok: false,
+          error: "A valid business ID and cancellation reason (at least 5 characters) are required."
+        });
+      }
+
+      const recipientEmail = String(
+        process.env.CANCELLATION_REQUEST_EMAIL || "urbaandashapp@gmail.com"
+      )
+        .trim()
+        .toLowerCase();
+      const resendApiKey = String(process.env.RESEND_API_KEY || "").trim();
+      const fromEmail = String(
+        process.env.RESEND_FROM_EMAIL || "UrbanDash <onboarding@resend.dev>"
+      ).trim();
+
+      const escapeHtml = (value: string) =>
+        value
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+
+      if (!resendApiKey) {
+        return res.status(200).json({
+          ok: true,
+          emailed: false,
+          recipient: recipientEmail,
+          reason: "email_not_configured"
+        });
+      }
+
+      const subject = `Subscription Cancellation Request: ${businessName}`;
+      const textBody = [
+        "New UrbanDash Subscription Cancellation Request",
+        "",
+        `Business Name: ${businessName}`,
+        `Business ID: ${businessId}`,
+        ownerName ? `Owner Name: ${ownerName}` : null,
+        businessEmail ? `Business Email: ${businessEmail}` : null,
+        `Requested At: ${requestedAt}`,
+        "",
+        "Reason for Cancellation:",
+        reason
+      ]
+        .filter(Boolean)
+        .join("\n");
+
+      const htmlBody = `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #111827; max-width: 560px; margin: 0 auto;">
+          <h2 style="margin-bottom: 12px;">Subscription Cancellation Request</h2>
+          <p style="font-size: 14px; color: #4B5563; margin-top: 0;">A business partner has requested to cancel their UrbanDash subscription.</p>
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 16px 0;">
+            <tr><td style="padding: 6px 0; color: #6B7280; width: 140px;"><strong>Business Name</strong></td><td style="padding: 6px 0;">${escapeHtml(businessName)}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6B7280;"><strong>Business ID</strong></td><td style="padding: 6px 0; font-family: monospace;">${escapeHtml(businessId)}</td></tr>
+            ${ownerName ? `<tr><td style="padding: 6px 0; color: #6B7280;"><strong>Owner Name</strong></td><td style="padding: 6px 0;">${escapeHtml(ownerName)}</td></tr>` : ""}
+            ${businessEmail ? `<tr><td style="padding: 6px 0; color: #6B7280;"><strong>Business Email</strong></td><td style="padding: 6px 0;">${escapeHtml(businessEmail)}</td></tr>` : ""}
+            <tr><td style="padding: 6px 0; color: #6B7280;"><strong>Requested At</strong></td><td style="padding: 6px 0;">${escapeHtml(requestedAt)}</td></tr>
+          </table>
+          <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 10px; padding: 12px 14px; margin-top: 12px;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #991B1B; margin-bottom: 6px;">Reason Provided</div>
+            <div style="font-size: 13px; color: #7F1D1D; white-space: pre-wrap;">${escapeHtml(reason)}</div>
+          </div>
+        </div>
+      `;
+
+      const resendRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [recipientEmail],
+          reply_to: businessEmail || undefined,
+          subject,
+          text: textBody,
+          html: htmlBody
+        })
+      });
+
+      if (!resendRes.ok) {
+        const errText = await resendRes.text().catch(() => "");
+        console.warn("Resend cancellation email failed:", resendRes.status, errText.slice(0, 300));
+        return res.status(200).json({
+          ok: true,
+          emailed: false,
+          recipient: recipientEmail,
+          reason: "provider_error"
+        });
+      }
+
+      return res.status(200).json({
+        ok: true,
+        emailed: true,
+        recipient: recipientEmail
+      });
+    } catch (err: any) {
+      console.warn("Cancellation request email error:", err?.message || err);
+      return res.status(500).json({
+        ok: false,
+        error: "Unable to send cancellation request email right now."
+      });
+    }
+  });
+
   // Serve static UI bundle with Vite integration
   if (process.env.NODE_ENV !== "production") {
     console.log("Boosting development server with Vite middleware runtime...");

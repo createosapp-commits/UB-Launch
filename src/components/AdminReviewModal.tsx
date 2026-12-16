@@ -953,6 +953,11 @@ export function AdminReviewModal({
                                                 ? "Cancelled"
                                                 : "Unpaid"}
                                       </span>
+                                      {prov.cancellationRequested && prov.cancellationRequestStatus === "pending" && (
+                                        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-red-100 text-red-700">
+                                          Cancel Request
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-black/60 font-medium">
                                       <span className="inline-flex items-center gap-1.5">
@@ -1104,6 +1109,20 @@ export function AdminReviewModal({
                                       <CheckCircle2 size={13} className="inline mr-1.5 -mt-0.5" />
                                       Approved by <span className="font-bold">{prov.approvedBy}</span> on{" "}
                                       {formatDateTime(prov.approvedAt)}
+                                    </div>
+                                  )}
+                                  {prov.cancellationRequested && prov.cancellationReason && (
+                                    <div className="sm:col-span-2 lg:col-span-3 text-red-800 bg-red-50/75 border border-red-200/80 rounded-2xl px-3.5 py-2.5 space-y-1">
+                                      <div className="font-bold">
+                                        Cancellation requested{" "}
+                                        {prov.cancellationRequestedAt
+                                          ? `on ${formatDateTime(prov.cancellationRequestedAt)}`
+                                          : ""}
+                                        {prov.cancellationRequestStatus ? ` (${prov.cancellationRequestStatus})` : ""}
+                                      </div>
+                                      <p className="text-xs text-red-900/90 whitespace-pre-wrap">
+                                        Reason: {prov.cancellationReason}
+                                      </p>
                                     </div>
                                   )}
                                   {prov.rejectedBy && (

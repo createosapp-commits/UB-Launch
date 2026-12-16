@@ -67,6 +67,11 @@ export interface BusinessProvider {
   nextBillingDate?: string;
   subscriptionEndDate?: string;
   cancelAtPeriodEnd?: boolean;
+  cancellationRequested?: boolean;
+  cancellationReason?: string;
+  cancellationRequestedAt?: string;
+  cancellationRequestedByEmail?: string;
+  cancellationRequestStatus?: 'pending' | 'approved' | 'declined';
   updatedAt?: string;
   firebaseUid?: string;
   placeId?: string;

@@ -80,7 +80,9 @@ service cloud.firestore {
             'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
             'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
             'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt',
-            'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail'
+            'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail',
+            'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
+            'cancellationRequestedByEmail', 'cancellationRequestStatus'
           ])
           || (
             incoming().diff(existing()).affectedKeys().hasOnly([
@@ -89,6 +91,17 @@ service cloud.firestore {
             && incoming().approvalStatus == 'pending_review'
             && (!('approvalStatus' in existing()) || existing().approvalStatus != 'approved')
             && (!('isApproved' in existing()) || existing().isApproved == false)
+          )
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
+              'cancellationRequestedByEmail', 'cancellationRequestStatus', 'updatedAt'
+            ])
+            && incoming().cancellationRequested == true
+            && incoming().cancellationRequestStatus == 'pending'
+            && incoming().cancellationReason is string
+            && incoming().cancellationReason.size() >= 5
+            && incoming().cancellationReason.size() <= 1000
           )
         );
       allow delete: if isAdmin() || (isVerifiedEmail() && resource.data.email == request.auth.token.email);
@@ -125,6 +138,8 @@ service cloud.firestore {
           'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId', 'planId',
           'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
           'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd',
+          'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
+          'cancellationRequestedByEmail', 'cancellationRequestStatus',
           'paidAt', 'updatedAt', 'firebaseUid', 'hasBankingDetails', 'bookingRestrictionPolicy',
           'logoUrl', 'profileImageUrl', 'notificationPrefs'
         ])
@@ -152,6 +167,11 @@ service cloud.firestore {
         && (!('accessRequestedAt' in data) || (data.accessRequestedAt is string && data.accessRequestedAt.size() <= 60))
         && (!('accessRequestedByUid' in data) || (data.accessRequestedByUid is string && data.accessRequestedByUid.size() <= 128))
         && (!('accessRequestedEmail' in data) || (data.accessRequestedEmail is string && data.accessRequestedEmail.size() <= 128))
+        && (!('cancellationRequested' in data) || data.cancellationRequested is bool)
+        && (!('cancellationReason' in data) || (data.cancellationReason is string && data.cancellationReason.size() <= 1000))
+        && (!('cancellationRequestedAt' in data) || (data.cancellationRequestedAt is string && data.cancellationRequestedAt.size() <= 60))
+        && (!('cancellationRequestedByEmail' in data) || (data.cancellationRequestedByEmail is string && data.cancellationRequestedByEmail.size() <= 128))
+        && (!('cancellationRequestStatus' in data) || (data.cancellationRequestStatus in ['pending', 'approved', 'declined']))
         && (!('serviceRadiusKm' in data) || (data.serviceRadiusKm is number && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 200))
         && (!('address' in data) || (data.address is string && data.address.size() <= 300))
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 128))

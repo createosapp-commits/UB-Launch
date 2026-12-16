@@ -463,6 +463,65 @@ export async function submitProviderAccessRequestInFirestore(
 }
 
 /**
+ * Submits a manual subscription cancellation request with a required reason.
+ * Does NOT automatically cancel or alter subscriptionStatus / paymentStatus.
+ */
+export async function submitCancellationRequestInFirestore(
+  provider: BusinessProvider,
+  reason: string
+): Promise<{ ok: boolean; error?: string; requestedAt?: string; reason?: string; requestedByEmail?: string }> {
+  const safeId = String(provider.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  if (!safeId) return { ok: false, error: "Invalid business ID." };
+
+  const cleanReason = String(reason || "").trim().slice(0, 1000);
+  if (cleanReason.length < 5) {
+    return { ok: false, error: "Please provide a brief reason for cancelling (at least 5 characters)." };
+  }
+
+  const nowIso = new Date().toISOString();
+  const requestEmail = String(provider.email || auth.currentUser?.email || "").trim().toLowerCase().slice(0, 128);
+
+  try {
+    const ref = doc(db, "providers", safeId);
+    const payload: Record<string, any> = {
+      cancellationRequested: true,
+      cancellationReason: cleanReason,
+      cancellationRequestedAt: nowIso,
+      cancellationRequestStatus: "pending",
+      updatedAt: nowIso
+    };
+    if (requestEmail) payload.cancellationRequestedByEmail = requestEmail;
+    await setDoc(ref, payload, { merge: true });
+
+    // Notify administrator email via server-side mail endpoint (non-blocking if email service isn't configured yet)
+    try {
+      await fetch("/api/subscription/cancellation-request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          businessId: safeId,
+          businessName: provider.name || "Service Partner",
+          ownerName: provider.ownerName || "",
+          businessEmail: requestEmail,
+          reason: cleanReason,
+          requestedAt: nowIso
+        })
+      });
+    } catch {
+      // Request is already persisted in Firestore for Admin Review
+    }
+
+    return { ok: true, requestedAt: nowIso, reason: cleanReason, requestedByEmail: requestEmail };
+  } catch (error: any) {
+    console.warn("Error submitting subscription cancellation request:", error);
+    return {
+      ok: false,
+      error: error?.message || "Could not submit your cancellation request right now. Please try again."
+    };
+  }
+}
+
+/**
  * Updates a business provider approval status (Admin review workflow)
  */
 export async function updateProviderApprovalInFirestore(
@@ -590,6 +649,18 @@ export async function getProvidersFromFirestore(): Promise<BusinessProvider[]> {
         nextBillingDate: data.nextBillingDate || undefined,
         subscriptionEndDate: data.subscriptionEndDate || undefined,
         cancelAtPeriodEnd: data.cancelAtPeriodEnd !== undefined ? Boolean(data.cancelAtPeriodEnd) : undefined,
+        cancellationRequested: data.cancellationRequested !== undefined ? Boolean(data.cancellationRequested) : undefined,
+        cancellationReason: typeof data.cancellationReason === "string" ? data.cancellationReason : undefined,
+        cancellationRequestedAt:
+          typeof data.cancellationRequestedAt === "string" ? data.cancellationRequestedAt : undefined,
+        cancellationRequestedByEmail:
+          typeof data.cancellationRequestedByEmail === "string" ? data.cancellationRequestedByEmail : undefined,
+        cancellationRequestStatus:
+          data.cancellationRequestStatus === "pending" ||
+          data.cancellationRequestStatus === "approved" ||
+          data.cancellationRequestStatus === "declined"
+            ? data.cancellationRequestStatus
+            : undefined,
         paidAt: data.paidAt || undefined,
         updatedAt: data.updatedAt || undefined,
         firebaseUid: data.firebaseUid || undefined,
