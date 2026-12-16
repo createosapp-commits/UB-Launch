@@ -273,9 +273,55 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     return [fmt(0, "Today"), fmt(1, "Tomorrow"), fmt(2)];
   }, []);
 
+  const BOOKING_TIME_SLOTS = ["09:00 AM", "01:00 PM", "03:30 PM"] as const;
+  const [currentNowMs, setCurrentNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const isBookingSlotPast = (dateOpt: string, timeOpt: string, nowMs: number = currentNowMs): boolean => {
+    const built = buildScheduledAt(dateOpt, timeOpt);
+    if (!built.scheduledAtMs) return false;
+    return built.scheduledAtMs <= nowMs;
+  };
+
+  const todayAllSlotsPast = useMemo(
+    () => BOOKING_TIME_SLOTS.every((slot) => isBookingSlotPast(upcomingBookingDates[0], slot, currentNowMs)),
+    [upcomingBookingDates, currentNowMs]
+  );
+
   // Booking Form State
-  const [bookingDate, setBookingDate] = useState(() => upcomingBookingDates[0]);
-  const [bookingTime, setBookingTime] = useState("09:00 AM");
+  const [bookingDate, setBookingDate] = useState(() => {
+    const now = Date.now();
+    const anyTodayLeft = BOOKING_TIME_SLOTS.some((slot) => {
+      const built = buildScheduledAt(upcomingBookingDates[0], slot);
+      return built.scheduledAtMs !== null && built.scheduledAtMs > now;
+    });
+    return anyTodayLeft ? upcomingBookingDates[0] : upcomingBookingDates[1];
+  });
+  const [bookingTime, setBookingTime] = useState(() => {
+    const now = Date.now();
+    const firstToday = BOOKING_TIME_SLOTS.find((slot) => {
+      const built = buildScheduledAt(upcomingBookingDates[0], slot);
+      return built.scheduledAtMs !== null && built.scheduledAtMs > now;
+    });
+    return firstToday || BOOKING_TIME_SLOTS[0];
+  });
+
+  // Keep selected booking date/time valid as real time moves forward
+  useEffect(() => {
+    if (bookingDate === upcomingBookingDates[0] && todayAllSlotsPast) {
+      setBookingDate(upcomingBookingDates[1]);
+      setBookingTime(BOOKING_TIME_SLOTS[0]);
+      return;
+    }
+    if (isBookingSlotPast(bookingDate, bookingTime, currentNowMs)) {
+      const nextSlot = BOOKING_TIME_SLOTS.find((slot) => !isBookingSlotPast(bookingDate, slot, currentNowMs));
+      if (nextSlot) setBookingTime(nextSlot);
+    }
+  }, [bookingDate, bookingTime, currentNowMs, todayAllSlotsPast, upcomingBookingDates]);
   const [bookingNotes, setBookingNotes] = useState("");
   const [bookingAddress, setBookingAddress] = useState("32 Epworth School Rd, Scottsville, PMB");
   const [bookingPhone, setBookingPhone] = useState("+27 82 ");
@@ -916,9 +962,16 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       if (remoteMsgs && remoteMsgs.length > 0) {
         setChatMessages((prevLocal) => {
           const seenIds = new Set(remoteMsgs.map((m) => m.id));
+          const seenSignatures = new Set(
+            remoteMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+          );
           const merged = [
             ...remoteMsgs,
-            ...prevLocal.filter((m) => !seenIds.has(m.id))
+            ...prevLocal.filter(
+              (m) =>
+                !seenIds.has(m.id) &&
+                !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+            )
           ].sort((a, b) => getChatMsgMs(a) - getChatMsgMs(b));
           try {
             localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
@@ -985,6 +1038,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       setChatMessages(updated);
 
       void saveChatMessageToFirestore({
+        id: newMsg.id,
         bookingId: resolvedBookingId,
         text: cleanText,
         senderName: registeredSenderName,
@@ -2198,6 +2252,73 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       .sort(compareBookingsNewestFirst);
   }, [bookings, currentUser, guestBookingIds]);
 
+  const hiddenBookingsStorageKey = useMemo(() => {
+    const key = String(currentUser?.uid || currentUser?.email || "guest")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, "_");
+    return `urbandash_hidden_booking_ids_${key}`;
+  }, [currentUser?.uid, currentUser?.email]);
+
+  const [hiddenBookingIds, setHiddenBookingIds] = useState<string[]>([]);
+  const [confirmClearHistory, setConfirmClearHistory] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(hiddenBookingsStorageKey);
+      const parsed = saved ? JSON.parse(saved) : [];
+      setHiddenBookingIds(Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : []);
+    } catch {
+      setHiddenBookingIds([]);
+    }
+    setConfirmClearHistory(false);
+  }, [hiddenBookingsStorageKey]);
+
+  const isPastBookingStatus = (status: Booking["status"]) =>
+    status === "completed" || status === "cancelled" || status === "declined";
+
+  const visibleCustomerBookings = useMemo(() => {
+    if (hiddenBookingIds.length === 0) return customerBookings;
+    const hiddenSet = new Set(hiddenBookingIds);
+    return customerBookings.filter((b) => !(isPastBookingStatus(b.status) && hiddenSet.has(b.id)));
+  }, [customerBookings, hiddenBookingIds]);
+
+  const removableHistoryBookings = useMemo(
+    () => visibleCustomerBookings.filter((b) => isPastBookingStatus(b.status)),
+    [visibleCustomerBookings]
+  );
+
+  const handleRemoveBookingFromHistory = (bookingId: string) => {
+    setHiddenBookingIds((prev) => {
+      if (prev.includes(bookingId)) return prev;
+      const next = [...prev, bookingId];
+      try {
+        localStorage.setItem(hiddenBookingsStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota issues
+      }
+      return next;
+    });
+  };
+
+  const handleClearBookingHistory = () => {
+    const idsToHide = removableHistoryBookings.map((b) => b.id);
+    if (idsToHide.length === 0) {
+      setConfirmClearHistory(false);
+      return;
+    }
+    setHiddenBookingIds((prev) => {
+      const next = Array.from(new Set([...prev, ...idsToHide]));
+      try {
+        localStorage.setItem(hiddenBookingsStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota issues
+      }
+      return next;
+    });
+    setConfirmClearHistory(false);
+  };
+
   const getProviderConversationKey = (providerId?: string, providerName?: string) => {
     if (providerId && String(providerId).trim()) return String(providerId).trim();
     return String(providerName || "provider").trim().toLowerCase();
@@ -2312,7 +2433,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   };
 
   const handleDeleteBusinessConversation = (providerKey: string) => {
-    const cutoffMs = Date.now();
+    const targetConv = businessConversations.find((c) => c.providerKey === providerKey);
+    const maxMsgMs = (targetConv?.visibleMessages || []).reduce(
+      (acc, m) => Math.max(acc, getChatMsgMs(m)),
+      0
+    );
+    const cutoffMs = Math.max(Date.now(), maxMsgMs);
     const nextDeleted = {
       ...deletedConversations,
       [providerKey]: cutoffMs
@@ -3550,6 +3676,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
 
     const schedulePayload = buildScheduledAt(bookingDate, bookingTime);
+    if (schedulePayload.scheduledAtMs !== null && schedulePayload.scheduledAtMs <= Date.now()) {
+      setBookingError("That time slot has already passed. Please choose an upcoming arrival time.");
+      return;
+    }
     const createdAtIso = new Date().toISOString();
 
     const newBooking: Booking = {
@@ -5009,32 +5139,65 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     <div className="space-y-1.5">
                       <label className="text-[10px] font-black uppercase tracking-wider text-black/40">Select Day</label>
                       <div className="grid grid-cols-3 gap-2">
-                        {upcomingBookingDates.map((dateOpt) => (
-                          <button
-                            key={dateOpt}
-                            type="button"
-                            onClick={() => setBookingDate(dateOpt)}
-                            className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors cursor-pointer ${bookingDate === dateOpt ? "bg-black text-white border-black" : "border-black/5 bg-gray-50/50 hover:bg-gray-100"}`}
-                          >
-                            {dateOpt.split(",")[0]}
-                          </button>
-                        ))}
+                        {upcomingBookingDates.map((dateOpt, idx) => {
+                          const isDisabledDay = idx === 0 && todayAllSlotsPast;
+                          return (
+                            <button
+                              key={dateOpt}
+                              type="button"
+                              disabled={isDisabledDay}
+                              title={isDisabledDay ? "All time slots for today have passed" : undefined}
+                              onClick={() => {
+                                setBookingDate(dateOpt);
+                                const firstOpen = BOOKING_TIME_SLOTS.find(
+                                  (slot) => !isBookingSlotPast(dateOpt, slot, currentNowMs)
+                                );
+                                if (firstOpen) setBookingTime(firstOpen);
+                              }}
+                              className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
+                                isDisabledDay
+                                  ? "border-black/5 bg-gray-100/70 text-black/30 cursor-not-allowed line-through"
+                                  : bookingDate === dateOpt
+                                    ? "bg-black text-white border-black cursor-pointer"
+                                    : "border-black/5 bg-gray-50/50 hover:bg-gray-100 cursor-pointer"
+                              }`}
+                            >
+                              {dateOpt.split(",")[0]}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-[10px] font-black uppercase tracking-wider text-black/40">Arrival Hour Slot</label>
+                      <label className="text-[10px] font-black uppercase tracking-wider text-black/40 flex items-center justify-between">
+                        <span>Arrival Hour Slot</span>
+                        <span className="font-semibold normal-case tracking-normal text-black/40 tabular-nums">
+                          Now {new Date(currentNowMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </label>
                       <div className="grid grid-cols-3 gap-2">
-                        {["09:00 AM", "01:00 PM", "03:30 PM"].map((timeOpt) => (
-                          <button
-                            key={timeOpt}
-                            type="button"
-                            onClick={() => setBookingTime(timeOpt)}
-                            className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors cursor-pointer ${bookingTime === timeOpt ? "bg-black text-white border-black" : "border-black/5 bg-gray-50/50 hover:bg-gray-100"}`}
-                          >
-                            {timeOpt}
-                          </button>
-                        ))}
+                        {BOOKING_TIME_SLOTS.map((timeOpt) => {
+                          const slotPassed = isBookingSlotPast(bookingDate, timeOpt, currentNowMs);
+                          return (
+                            <button
+                              key={timeOpt}
+                              type="button"
+                              disabled={slotPassed}
+                              title={slotPassed ? "This time slot has already passed" : undefined}
+                              onClick={() => setBookingTime(timeOpt)}
+                              className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
+                                slotPassed
+                                  ? "border-black/5 bg-gray-100/70 text-black/30 cursor-not-allowed line-through"
+                                  : bookingTime === timeOpt
+                                    ? "bg-black text-white border-black cursor-pointer"
+                                    : "border-black/5 bg-gray-50/50 hover:bg-gray-100 cursor-pointer"
+                              }`}
+                            >
+                              {timeOpt}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -5319,19 +5482,51 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
               onClick={(e) => e.stopPropagation()}
               className="pointer-events-auto w-full md:w-96 max-h-[72vh] md:max-h-[calc(100vh-140px)] rounded-[2rem] md:rounded-[2.5rem] flex flex-col p-5 md:p-6 overflow-hidden liquid-glass-premium shadow-2xl md:shadow-none"
             >
-              <div className="mb-4 shrink-0">
-                <h2 className="text-2xl font-black tracking-tight text-black font-heading leading-tight">
-                  My Bookings
-                </h2>
-                <p className="text-xs text-black/40 font-medium mt-1">
-                  Live status and history of your service requests.
-                </p>
+              <div className="mb-4 shrink-0 flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-2xl font-black tracking-tight text-black font-heading leading-tight">
+                    My Bookings
+                  </h2>
+                  <p className="text-xs text-black/40 font-medium mt-1">
+                    Live status and history of your service requests.
+                  </p>
+                </div>
+                {removableHistoryBookings.length > 0 && (
+                  <div className="shrink-0 pt-1">
+                    {!confirmClearHistory ? (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmClearHistory(true)}
+                        className="px-2.5 py-1.5 rounded-xl border border-black/10 bg-white/80 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-[10px] font-bold uppercase tracking-wider text-black/60 cursor-pointer transition-colors"
+                      >
+                        Clear History
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={handleClearBookingHistory}
+                          className="px-2.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer border-none"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearHistory(false)}
+                          className="px-2 py-1.5 rounded-xl border border-black/10 bg-white text-[10px] font-bold text-black/60 hover:text-black cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
 
 
               <div className="flex-1 overflow-y-auto pr-1 space-y-4">
-                {customerBookings.map((b) => (
+                {visibleCustomerBookings.map((b) => (
                   <div
                     key={b.id}
                     className="p-4 rounded-3xl border border-black/5 bg-gray-50/50 flex flex-col gap-3"
@@ -5552,19 +5747,27 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <MessageSquare size={12} className="stroke-[3]" /> Message
                       </button>
 
-                      {b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined" && (
+                      {b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined" ? (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
                           className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-red-600 bg-red-50 hover:bg-red-100/50 active:bg-red-100 border border-red-200/40 hover:border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <X size={12} className="stroke-[3]" /> Cancel Booking
                         </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBookingFromHistory(b.id)}
+                          className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-black/55 bg-white/80 hover:bg-red-50 hover:text-red-700 border border-black/10 hover:border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <X size={12} className="stroke-[3]" /> Remove from History
+                        </button>
                       )}
                     </div>
                   </div>
                 ))}
 
-                {customerBookings.length === 0 && (
+                {visibleCustomerBookings.length === 0 && (
                   <div className="text-center py-12 flex flex-col items-center">
                     <List size={40} className="text-black/15 mb-3" />
                     <p className="text-xs font-bold text-black/40">No active bookings found.</p>

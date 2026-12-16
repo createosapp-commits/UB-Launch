@@ -215,6 +215,45 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   const [subscriptionStatusMsg, setSubscriptionStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isSendingPasswordReset, setIsSendingPasswordReset] = useState(false);
   const [accountSecurityMsg, setAccountSecurityMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [confirmDeleteChatBookingId, setConfirmDeleteChatBookingId] = useState<string | null>(null);
+  const deletedChatsStorageKey = `urbandash_biz_deleted_chats_${String(currentBusiness.id || "default").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const [deletedChatCutoffs, setDeletedChatCutoffs] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem(deletedChatsStorageKey);
+      const parsed = saved ? JSON.parse(saved) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const getBizChatMsgMs = (m: ChatMessage): number => {
+    if (m.createdAt) {
+      const parsed = Date.parse(m.createdAt);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+    const numMatch = /(?:m|msg)-(\d{10,15})/.exec(String(m.id || ""));
+    if (numMatch) {
+      const n = Number(numMatch[1]);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+    return 0;
+  };
+
+  const handleDeleteBusinessChat = (bookingId: string) => {
+    const channelMsgs = messages.filter((m) => m.bookingId === bookingId);
+    const maxMsgMs = channelMsgs.reduce((acc, m) => Math.max(acc, getBizChatMsgMs(m)), 0);
+    const cutoffMs = Math.max(Date.now(), maxMsgMs);
+    const nextCutoffs = { ...deletedChatCutoffs, [bookingId]: cutoffMs };
+    setDeletedChatCutoffs(nextCutoffs);
+    setConfirmDeleteChatBookingId(null);
+    try {
+      localStorage.setItem(deletedChatsStorageKey, JSON.stringify(nextCutoffs));
+    } catch {
+      // Ignore storage error
+    }
+    setActiveChatBookingId(null);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => setNowTick(Date.now()), 10_000);
@@ -297,10 +336,33 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
       setBookings(matched);
     });
 
-    // Subscribe to Firestore real-time chat messages
+    // Subscribe to Firestore real-time chat messages (merge & sort so local sends never disappear or duplicate)
     const unsubChat = subscribeToFirestoreChatMessages((firestoreMsgs) => {
       if (firestoreMsgs && firestoreMsgs.length > 0) {
-        setMessages(firestoreMsgs);
+        setMessages((prevLocal) => {
+          const seenIds = new Set(firestoreMsgs.map((m) => m.id));
+          const seenSignatures = new Set(
+            firestoreMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+          );
+          const merged = [
+            ...firestoreMsgs,
+            ...prevLocal.filter(
+              (m) =>
+                !seenIds.has(m.id) &&
+                !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+            )
+          ].sort((a, b) => {
+            const msA = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
+            const msB = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
+            return msA - msB;
+          });
+          try {
+            localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
+          } catch {
+            // Ignore local cache quota issues
+          }
+          return merged;
+        });
       }
     });
 
@@ -1036,6 +1098,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
       // Save to Firebase Firestore with registered sender metadata
       saveChatMessageToFirestore({
+        id: newMsg.id,
         bookingId: activeChatBookingId,
         text: cleanText,
         senderName: currentBusiness.name,
@@ -1121,7 +1184,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
   // Messaging channels: resolve actual registered customer name per booking
   const chatChannels = bookings.map((b) => {
-    const channelMsgs = messages.filter((m) => m.bookingId === b.id);
+    const cutoffMs = deletedChatCutoffs[b.id] || 0;
+    const channelMsgs = messages.filter((m) => m.bookingId === b.id && (cutoffMs === 0 || getBizChatMsgMs(m) > cutoffMs));
     const latestClientMsgName = [...channelMsgs]
       .reverse()
       .find(
@@ -2433,16 +2497,58 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           </div>
                         </div>
                         
-                        <div className="text-right text-[10px] text-black/40 font-medium font-mono shrink-0 ml-2">
-                          #{activeChatBookingId.slice(-6)}
+                        <div className="flex items-center gap-2 shrink-0 ml-2">
+                          <div className="text-right text-[10px] text-black/40 font-medium font-mono">
+                            #{activeChatBookingId.slice(-6)}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDeleteChatBookingId((prev) =>
+                                prev === activeChatBookingId ? null : activeChatBookingId
+                              )
+                            }
+                            title="Delete chat"
+                            aria-label="Delete chat"
+                            className="p-2 rounded-full hover:bg-red-50 text-black/35 hover:text-red-600 transition-colors cursor-pointer border-none bg-transparent"
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         </div>
                       </div>
+
+                      {confirmDeleteChatBookingId === activeChatBookingId && (
+                        <div className="px-4 py-3 bg-red-50 border-b border-red-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                          <p className="text-[11px] font-bold text-red-900">
+                            Delete this conversation from your inbox? Booking records will remain intact.
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBusinessChat(activeChatBookingId)}
+                              className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer border-none"
+                            >
+                              Delete Chat
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteChatBookingId(null)}
+                              className="px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-100 text-black text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-black/10"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
 
                       {/* Message History Scroller */}
                       <div className="flex-1 overflow-y-auto p-5 space-y-4">
                         {(() => {
                           const activeChannel = chatChannels.find((c) => c.bookingId === activeChatBookingId);
-                          return messages.filter(m => m.bookingId === activeChatBookingId).map((msg) => {
+                          const cutoffMs = deletedChatCutoffs[activeChatBookingId] || 0;
+                          return messages
+                            .filter((m) => m.bookingId === activeChatBookingId && (cutoffMs === 0 || getBizChatMsgMs(m) > cutoffMs))
+                            .map((msg) => {
                             const isMe = msg.sender === "provider";
                             const displaySender = isMe
                               ? (msg.senderName || currentBusiness.name)

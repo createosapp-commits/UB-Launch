@@ -3253,6 +3253,7 @@ export async function deleteBookingFromFirestore(bookingId: string): Promise<boo
  * Saves a chat message to Firestore: /chat_messages/{messageId}
  */
 export async function saveChatMessageToFirestore(msg: {
+  id?: string;
   bookingId: string;
   text: string;
   senderName: string;
@@ -3268,7 +3269,8 @@ export async function saveChatMessageToFirestore(msg: {
   createdAt?: string;
 }): Promise<boolean> {
   await ensureFirebaseAuth().catch(() => {});
-  const messageId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const providedId = typeof msg.id === "string" ? msg.id.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128) : "";
+  const messageId = providedId || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
   const path = `chat_messages/${messageId}`;
   try {
     const ref = doc(db, "chat_messages", messageId);
