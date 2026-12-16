@@ -37,6 +37,7 @@ import {
   findProviderByEmailInFirestore,
   saveContactInquiryToFirestore,
   resetPasswordWithFirebase,
+  isAdminEmail,
   isVerifiedAdminUser,
   setBusinessSessionToken,
   saveProviderBankingApi,
@@ -171,6 +172,17 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
   const [showPendingGooglePassword, setShowPendingGooglePassword] = useState(false);
 
   const isAdminUser = isVerifiedAdminUser(googleUser);
+  const localAdminEmailMatch = (() => {
+    try {
+      const raw = localStorage.getItem("service_map_current_user");
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return isAdminEmail(parsed?.email);
+    } catch {
+      return false;
+    }
+  })();
+  const showAdminButton = isAdminUser || localAdminEmailMatch;
 
   const handleForgotCustomerPassword = async () => {
     setCustomerResetStatus(null);
@@ -2049,7 +2061,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                 >
                   Contact
                 </button>
-                {isAdminUser && (
+                {showAdminButton && (
                   <button
                     type="button"
                     onClick={() => {
@@ -4057,9 +4069,11 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
 
       {/* Admin Provider Approval Modal (Verified Admin Email Only) */}
       <AdminReviewModal
-        isOpen={isAdminReviewOpen && isAdminUser}
+        isOpen={isAdminReviewOpen && showAdminButton}
         onClose={() => setIsAdminReviewOpen(false)}
         adminUser={googleUser}
+        allowUnverifiedPrompt={showAdminButton}
+        onAdminVerified={(user) => setGoogleUser(user)}
       />
     </div>
   );

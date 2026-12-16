@@ -7,17 +7,27 @@ import {
   getProvidersFromFirestore,
   getWhopPaymentsFromFirestore,
   isVerifiedAdminUser,
+  signInWithGoogleAccount,
   updateProviderApprovalInFirestore,
   type WhopPaymentRecord
 } from "../firebaseService";
+import { GoogleIcon } from "./GoogleIcon";
 
 interface AdminReviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   adminUser: FirebaseUser | null;
+  allowUnverifiedPrompt?: boolean;
+  onAdminVerified?: (user: FirebaseUser) => void;
 }
 
-export function AdminReviewModal({ isOpen, onClose, adminUser }: AdminReviewModalProps) {
+export function AdminReviewModal({
+  isOpen,
+  onClose,
+  adminUser,
+  allowUnverifiedPrompt = false,
+  onAdminVerified
+}: AdminReviewModalProps) {
   const [adminProviders, setAdminProviders] = useState<BusinessProvider[]>([]);
   const [adminWhopPayments, setAdminWhopPayments] = useState<WhopPaymentRecord[]>([]);
   const [isAdminLoading, setIsAdminLoading] = useState(false);
@@ -25,8 +35,28 @@ export function AdminReviewModal({ isOpen, onClose, adminUser }: AdminReviewModa
   const [adminFilter, setAdminFilter] = useState<"all" | "pending" | "paid" | "unpaid" | "approved" | "rejected">("all");
   const [expandedAdminProviderId, setExpandedAdminProviderId] = useState<string | null>(null);
   const [adminActionBusyId, setAdminActionBusyId] = useState<string | null>(null);
+  const [isVerifyingGoogle, setIsVerifyingGoogle] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
 
   const isAdminUser = isVerifiedAdminUser(adminUser);
+
+  const handleVerifyAdminWithGoogle = async () => {
+    setVerifyError("");
+    setIsVerifyingGoogle(true);
+    const { user, error } = await signInWithGoogleAccount();
+    setIsVerifyingGoogle(false);
+    if (!user) {
+      setVerifyError(error || "Google sign-in was cancelled or failed.");
+      return;
+    }
+    if (!isVerifiedAdminUser(user)) {
+      setVerifyError(
+        `Signed in as ${user.email || "unknown account"}. Please select the verified administrator Google account (urbandashapp@gmail.com).`
+      );
+      return;
+    }
+    onAdminVerified?.(user);
+  };
 
   const getVerifiedPaymentForProvider = (
     prov: BusinessProvider
@@ -206,6 +236,60 @@ export function AdminReviewModal({ isOpen, onClose, adminUser }: AdminReviewModa
 
   return (
     <AnimatePresence>
+      {isOpen && !isAdminUser && allowUnverifiedPrompt && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className="absolute inset-0 bg-black/55 backdrop-blur-md"
+          />
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0, y: 15 }}
+            animate={{ scale: 1, opacity: 1, y: 0 }}
+            exit={{ scale: 0.95, opacity: 0, y: 15 }}
+            className="relative w-full max-w-md bg-white rounded-[2rem] p-6 sm:p-7 border border-black/10 shadow-[0_40px_100px_-20px_rgba(0,0,0,0.25)] z-10 text-left space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[11px] font-semibold text-black/45 block mb-0.5">
+                  Admin Verification Required
+                </span>
+                <h2 className="text-lg font-bold tracking-tight text-black font-heading">
+                  Verify with Google
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-full hover:bg-black/5 text-black/40 hover:text-black cursor-pointer border-none bg-transparent"
+                aria-label="Close Admin Verification"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-xs text-black/65 leading-relaxed">
+              For security, the Admin Review Dashboard requires a verified Google sign-in for{" "}
+              <span className="font-bold text-black">urbandashapp@gmail.com</span> before loading business applications or approving providers.
+            </p>
+            {verifyError && (
+              <div className="px-3.5 py-2.5 rounded-xl border bg-red-50 border-red-200 text-red-700 text-xs font-semibold">
+                {verifyError}
+              </div>
+            )}
+            <button
+              type="button"
+              disabled={isVerifyingGoogle}
+              onClick={() => void handleVerifyAdminWithGoogle()}
+              className="w-full py-3 px-4 rounded-full bg-black text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer border-none flex items-center justify-center gap-2.5 disabled:opacity-60"
+            >
+              <GoogleIcon className="w-4 h-4 shrink-0" />
+              {isVerifyingGoogle ? "Verifying..." : "Continue with Google"}
+            </button>
+          </motion.div>
+        </div>
+      )}
       {isOpen && isAdminUser && (() => {
         const enriched = adminProviders.map((prov) => ({
           prov,

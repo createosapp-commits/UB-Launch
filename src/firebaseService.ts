@@ -376,10 +376,13 @@ export interface WhopPaymentRecord {
   updatedAt?: string;
 }
 
+export function isAdminEmail(email: string | null | undefined): boolean {
+  return String(email || "").trim().toLowerCase() === ADMIN_EMAIL_ADDR;
+}
+
 export function isVerifiedAdminUser(fbUser: User | null | undefined): boolean {
   if (!fbUser || fbUser.isAnonymous) return false;
-  const fbEmail = String(fbUser.email || "").trim().toLowerCase();
-  return Boolean(fbUser.emailVerified === true && fbEmail === ADMIN_EMAIL_ADDR);
+  return Boolean(fbUser.emailVerified === true && isAdminEmail(fbUser.email));
 }
 
 /**
