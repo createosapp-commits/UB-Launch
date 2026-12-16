@@ -429,11 +429,46 @@ export async function getWhopPaymentsFromFirestore(): Promise<WhopPaymentRecord[
 }
 
 /**
+ * Submits a manual access/activation review request for a business provider.
+ * NEVER grants access or marks paymentStatus as paid.
+ */
+export async function submitProviderAccessRequestInFirestore(
+  provider: BusinessProvider
+): Promise<{ ok: boolean; error?: string; requestedAt?: string }> {
+  const safeId = String(provider.id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  if (!safeId) return { ok: false, error: "Invalid business ID." };
+
+  const nowIso = new Date().toISOString();
+  const currentUid = auth.currentUser?.uid || provider.firebaseUid || "";
+  const requestEmail = String(provider.email || auth.currentUser?.email || "").trim().toLowerCase().slice(0, 128);
+
+  try {
+    const ref = doc(db, "providers", safeId);
+    const payload: Record<string, any> = {
+      approvalStatus: "pending_review",
+      accessRequestedAt: nowIso,
+      updatedAt: nowIso
+    };
+    if (currentUid) payload.accessRequestedByUid = String(currentUid).slice(0, 128);
+    if (requestEmail) payload.accessRequestedEmail = requestEmail;
+    await setDoc(ref, payload, { merge: true });
+    return { ok: true, requestedAt: nowIso };
+  } catch (error: any) {
+    console.warn("Error submitting provider access request:", error);
+    return {
+      ok: false,
+      error: error?.message || "Could not submit your access request right now. Please try again."
+    };
+  }
+}
+
+/**
  * Updates a business provider approval status (Admin review workflow)
  */
 export async function updateProviderApprovalInFirestore(
   providerId: string,
-  approvalStatus: "pending" | "approved" | "rejected"
+  approvalStatus: "pending" | "pending_review" | "approved" | "rejected",
+  options?: { confirmPaymentPaid?: boolean }
 ): Promise<{ ok: boolean; error?: string; timestamp?: string; adminEmail?: string }> {
   const safeId = providerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
   if (!safeId) return { ok: false, error: "Invalid provider ID." };
@@ -459,9 +494,15 @@ export async function updateProviderApprovalInFirestore(
     if (approvalStatus === "approved") {
       payload.approvedAt = nowIso;
       payload.approvedBy = adminEmail;
+      payload.subscriptionStatus = "active";
+      if (options?.confirmPaymentPaid) {
+        payload.paymentStatus = "paid";
+        payload.paidAt = nowIso;
+      }
     } else if (approvalStatus === "rejected") {
       payload.rejectedAt = nowIso;
       payload.rejectedBy = adminEmail;
+      payload.isApproved = false;
     }
     await setDoc(ref, payload, { merge: true });
     return { ok: true, timestamp: nowIso, adminEmail };
@@ -518,15 +559,22 @@ export async function getProvidersFromFirestore(): Promise<BusinessProvider[]> {
         suburb: data.suburb || undefined,
         city: data.city || undefined,
         postalCode: data.postalCode || undefined,
-        approvalStatus: data.approvalStatus === "pending" || data.approvalStatus === "rejected" || data.approvalStatus === "approved"
-          ? data.approvalStatus
-          : "approved",
+        approvalStatus:
+          data.approvalStatus === "pending" ||
+          data.approvalStatus === "pending_review" ||
+          data.approvalStatus === "rejected" ||
+          data.approvalStatus === "approved"
+            ? data.approvalStatus
+            : "approved",
         isApproved: typeof data.isApproved === "boolean" ? data.isApproved : undefined,
         serviceRadiusKm: typeof data.serviceRadiusKm === "number" ? data.serviceRadiusKm : 25,
         approvedAt: data.approvedAt || undefined,
         approvedBy: typeof data.approvedBy === "string" ? data.approvedBy : undefined,
         rejectedAt: typeof data.rejectedAt === "string" ? data.rejectedAt : undefined,
         rejectedBy: typeof data.rejectedBy === "string" ? data.rejectedBy : undefined,
+        accessRequestedAt: typeof data.accessRequestedAt === "string" ? data.accessRequestedAt : undefined,
+        accessRequestedByUid: typeof data.accessRequestedByUid === "string" ? data.accessRequestedByUid : undefined,
+        accessRequestedEmail: typeof data.accessRequestedEmail === "string" ? data.accessRequestedEmail : undefined,
         applicationDate: typeof data.applicationDate === "string" ? data.applicationDate : undefined,
         createdAt: typeof data.createdAt === "string" ? data.createdAt : undefined,
         subscriptionStatus: data.subscriptionStatus || undefined,
@@ -3219,23 +3267,15 @@ export function subscribeToFirestoreChatMessages(
 const DEMO_ACTIVE_PROVIDER_IDS = new Set(["p1", "p3", "p5"]);
 
 /**
- * Returns true if the business provider has an active, confirmed subscription
- * (or a cancelled subscription whose paid period has not yet ended).
+ * Returns true if the business provider has been manually approved by the administrator
+ * (or belongs to legacy demo providers).
  */
 export function isBusinessSubscriptionActive(provider?: BusinessProvider | null): boolean {
   if (!provider) return false;
   if (DEMO_ACTIVE_PROVIDER_IDS.has(provider.id)) return true;
 
-  if (provider.subscriptionStatus === "active" && provider.paymentStatus === "paid") {
+  if (provider.approvalStatus === "approved" || provider.isApproved === true) {
     return true;
-  }
-
-  // Allow access until the end of the billing period after cancellation
-  if (provider.subscriptionStatus === "cancelled" && provider.cancelAtPeriodEnd && provider.subscriptionEndDate) {
-    const endMs = Date.parse(provider.subscriptionEndDate);
-    if (Number.isFinite(endMs) && endMs > Date.now()) {
-      return true;
-    }
   }
 
   return false;

@@ -12,7 +12,7 @@ import PaymentSuccessPage from "./components/PaymentSuccessPage";
 import { BusinessProvider } from "./types";
 import {
   isBusinessSubscriptionActive,
-  verifyWhopSubscriptionApi
+  submitProviderAccessRequestInFirestore
 } from "./firebaseService";
 
 const SESSION_STORAGE_KEY = "urbandash_app_session_v1";
@@ -78,6 +78,7 @@ export default function App() {
   const [activeBusiness, setActiveBusiness] = useState<BusinessProvider | null>(initialSession.activeBusiness);
   const [isVerifyingAccess, setIsVerifyingAccess] = useState(false);
   const [accessGateMessage, setAccessGateMessage] = useState("");
+  const [accessGateMessageType, setAccessGateMessageType] = useState<"info" | "success" | "error">("info");
 
   useEffect(() => {
     const handlePopState = () => {
@@ -117,47 +118,12 @@ export default function App() {
     return () => window.removeEventListener("businesses-updated", syncActiveBusiness);
   }, []);
 
-  // Automatically verify Whop subscription status if an unactivated business is on dashboard
+  // Manual approval workflow: businesses are not blocked by automatic Whop webhook checks.
+  // Clear transient banner when switching business accounts.
   useEffect(() => {
-    if (currentPage !== "business-dashboard" || !activeBusiness) return;
-    if (isBusinessSubscriptionActive(activeBusiness)) return;
-
-    let cancelled = false;
-    setIsVerifyingAccess(true);
-    verifyWhopSubscriptionApi()
-      .then((res) => {
-        if (cancelled || !res) return;
-        const nextBusiness: BusinessProvider = {
-          ...activeBusiness,
-          ...(res.provider || {}),
-          ...(res.subscriptionStatus
-            ? { subscriptionStatus: res.subscriptionStatus as BusinessProvider["subscriptionStatus"] }
-            : {}),
-          ...(res.paymentStatus
-            ? { paymentStatus: res.paymentStatus as BusinessProvider["paymentStatus"] }
-            : {}),
-          ...(res.planName ? { planName: res.planName } : {}),
-          ...(typeof res.monthlyPrice === "number" ? { monthlyPrice: res.monthlyPrice } : {}),
-          ...(res.subscriptionCurrency ? { subscriptionCurrency: res.subscriptionCurrency } : {}),
-          ...(res.nextBillingDate ? { nextBillingDate: res.nextBillingDate } : {}),
-          ...(res.subscriptionEndDate ? { subscriptionEndDate: res.subscriptionEndDate } : {}),
-          ...(typeof res.cancelAtPeriodEnd === "boolean"
-            ? { cancelAtPeriodEnd: res.cancelAtPeriodEnd }
-            : {}),
-          ...(res.whopMembershipId ? { whopMembershipId: res.whopMembershipId } : {}),
-          ...(res.whopPaymentId ? { whopPaymentId: res.whopPaymentId } : {}),
-          ...(res.paidAt ? { paidAt: res.paidAt } : {}),
-        };
-        setActiveBusiness(nextBusiness);
-      })
-      .finally(() => {
-        if (!cancelled) setIsVerifyingAccess(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [currentPage, activeBusiness?.id]);
+    setAccessGateMessage("");
+    setAccessGateMessageType("info");
+  }, [activeBusiness?.id]);
 
   useEffect(() => {
     try {
@@ -221,25 +187,17 @@ export default function App() {
     if (!activeBusiness) return;
     setIsVerifyingAccess(true);
     setAccessGateMessage("");
+    setAccessGateMessageType("info");
     try {
-      const res = await verifyWhopSubscriptionApi();
-      if (res?.verified) {
+      const res = await submitProviderAccessRequestInFirestore(activeBusiness);
+      if (res.ok) {
         const updated: BusinessProvider = {
           ...activeBusiness,
-          ...(res.provider || {}),
-          subscriptionStatus: "active",
-          paymentStatus: "paid",
-          ...(res.planName ? { planName: res.planName } : {}),
-          ...(typeof res.monthlyPrice === "number" ? { monthlyPrice: res.monthlyPrice } : {}),
-          ...(res.subscriptionCurrency ? { subscriptionCurrency: res.subscriptionCurrency } : {}),
-          ...(res.nextBillingDate ? { nextBillingDate: res.nextBillingDate } : {}),
-          ...(res.subscriptionEndDate ? { subscriptionEndDate: res.subscriptionEndDate } : {}),
-          ...(typeof res.cancelAtPeriodEnd === "boolean"
-            ? { cancelAtPeriodEnd: res.cancelAtPeriodEnd }
-            : {}),
-          ...(res.whopMembershipId ? { whopMembershipId: res.whopMembershipId } : {}),
-          ...(res.whopPaymentId ? { whopPaymentId: res.whopPaymentId } : {}),
-          ...(res.paidAt ? { paidAt: res.paidAt } : {}),
+          approvalStatus: "pending_review",
+          accessRequestedAt: res.requestedAt,
+          accessRequestedByUid: activeBusiness.firebaseUid,
+          accessRequestedEmail: activeBusiness.email?.trim().toLowerCase(),
+          updatedAt: res.requestedAt,
         };
         setActiveBusiness(updated);
         try {
@@ -248,15 +206,22 @@ export default function App() {
           const idx = list.findIndex((b) => b.id === updated.id);
           if (idx >= 0) {
             list[idx] = { ...list[idx], ...updated };
-            localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
-            window.dispatchEvent(new Event("businesses-updated"));
+          } else {
+            list.push(updated);
           }
+          localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
+          window.dispatchEvent(new Event("businesses-updated"));
         } catch {
           // Ignore storage error
         }
-      } else {
+        setAccessGateMessageType("success");
         setAccessGateMessage(
-          res?.message || "Payment has not been confirmed by Whop yet. Complete checkout to activate your dashboard."
+          "Your access request has been submitted successfully. We will review your payment and activate your UrbanDash account once approved."
+        );
+      } else {
+        setAccessGateMessageType("error");
+        setAccessGateMessage(
+          res.error || "Unable to submit your access request right now. Please try again."
         );
       }
     } finally {
@@ -306,7 +271,7 @@ export default function App() {
                     Activate {activeBusiness.name}
                   </h1>
                   <p className="text-xs text-black/65 font-medium leading-relaxed">
-                    Your business dashboard unlocks automatically as soon as your Whop monthly subscription payment is confirmed.
+                    Complete your monthly subscription on Whop, then submit your access request for manual review and account activation.
                   </p>
                 </div>
 
@@ -316,15 +281,33 @@ export default function App() {
                     <span className="font-bold text-black truncate max-w-[200px]">{activeBusiness.email}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-black/50 font-medium">Subscription Status</span>
-                    <span className="font-semibold text-amber-700 capitalize">
-                      {activeBusiness.subscriptionStatus || "Pending Payment"}
+                    <span className="text-black/50 font-medium">Review Status</span>
+                    <span
+                      className={`font-semibold capitalize ${
+                        activeBusiness.approvalStatus === "rejected"
+                          ? "text-red-700"
+                          : "text-amber-700"
+                      }`}
+                    >
+                      {activeBusiness.approvalStatus === "pending_review"
+                        ? "Pending Review"
+                        : activeBusiness.approvalStatus === "rejected"
+                          ? "Rejected"
+                          : activeBusiness.subscriptionStatus || "Pending Payment"}
                     </span>
                   </div>
                 </div>
 
                 {accessGateMessage && (
-                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-800 text-left">
+                  <div
+                    className={`p-3 rounded-xl border text-xs font-semibold text-left ${
+                      accessGateMessageType === "success"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        : accessGateMessageType === "error"
+                          ? "bg-red-50 border-red-200 text-red-700"
+                          : "bg-amber-50 border-amber-200 text-amber-800"
+                    }`}
+                  >
                     {accessGateMessage}
                   </div>
                 )}
@@ -348,7 +331,7 @@ export default function App() {
                     className="w-full rounded-2xl bg-black/5 hover:bg-black/10 border border-black/10 h-11 text-xs font-bold uppercase tracking-widest text-black transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <RefreshCw size={13} className={isVerifyingAccess ? "animate-spin" : ""} />
-                    <span>{isVerifyingAccess ? "Verifying with Whop..." : "I Have Paid — Verify Access"}</span>
+                    <span>{isVerifyingAccess ? "Submitting Request..." : "I Have Paid — Verify Access"}</span>
                   </button>
 
                   <button

@@ -73,17 +73,29 @@ service cloud.firestore {
         && (isAdmin() || (isUnprivilegedInitialSubscription(incoming()) && isUnprivilegedInitialApproval(incoming())));
       allow update: if isValidId(providerId)
         && isValidProvider(incoming())
-        && (isAdmin() || !incoming().diff(existing()).affectedKeys().hasAny([
-          'approvalStatus', 'isApproved', 'approvedAt', 'approvedBy', 'rejectedAt', 'rejectedBy',
-          'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
-          'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
-          'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt'
-        ]));
+        && (
+          isAdmin()
+          || !incoming().diff(existing()).affectedKeys().hasAny([
+            'approvalStatus', 'isApproved', 'approvedAt', 'approvedBy', 'rejectedAt', 'rejectedBy',
+            'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
+            'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
+            'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt',
+            'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail'
+          ])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'approvalStatus', 'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail', 'updatedAt'
+            ])
+            && incoming().approvalStatus == 'pending_review'
+            && (!('approvalStatus' in existing()) || existing().approvalStatus != 'approved')
+            && (!('isApproved' in existing()) || existing().isApproved == false)
+          )
+        );
       allow delete: if isAdmin() || (isVerifiedEmail() && resource.data.email == request.auth.token.email);
     }
 
     function isUnprivilegedInitialApproval(data) {
-      return (!('approvalStatus' in data) || data.approvalStatus == 'pending')
+      return (!('approvalStatus' in data) || data.approvalStatus in ['pending', 'pending_review'])
         && (!('isApproved' in data) || data.isApproved == false)
         && !('approvedAt' in data)
         && !('approvedBy' in data)
@@ -93,7 +105,7 @@ service cloud.firestore {
 
     function isUnprivilegedInitialSubscription(data) {
       return (!('subscriptionStatus' in data) || data.subscriptionStatus in ['pending', 'inactive'])
-        && (!('paymentStatus' in data) || data.paymentStatus == 'pending')
+        && (!('paymentStatus' in data) || data.paymentStatus in ['pending', 'unverified'])
         && !('whopPaymentId' in data)
         && !('whopMembershipId' in data)
         && !('cancelAtPeriodEnd' in data)
@@ -109,6 +121,7 @@ service cloud.firestore {
           'address', 'placeId', 'suburb', 'city', 'postalCode',
           'approvalStatus', 'isApproved', 'serviceRadiusKm', 'approvedAt', 'approvedBy',
           'rejectedAt', 'rejectedBy', 'applicationDate', 'createdAt',
+          'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail',
           'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId', 'planId',
           'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
           'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd',
@@ -128,7 +141,7 @@ service cloud.firestore {
         && (!('featured' in data) || data.featured is bool)
         && (!('rating' in data) || (data.rating is number && data.rating >= 0 && data.rating <= 5))
         && (!('reviewsCount' in data) || (data.reviewsCount is number && data.reviewsCount >= 0))
-        && (!('approvalStatus' in data) || (data.approvalStatus in ['pending', 'approved', 'rejected']))
+        && (!('approvalStatus' in data) || (data.approvalStatus in ['pending', 'pending_review', 'approved', 'rejected']))
         && (!('isApproved' in data) || data.isApproved is bool)
         && (!('approvedAt' in data) || (data.approvedAt is string && data.approvedAt.size() <= 60))
         && (!('approvedBy' in data) || (data.approvedBy is string && data.approvedBy.size() <= 128))
@@ -136,6 +149,9 @@ service cloud.firestore {
         && (!('rejectedBy' in data) || (data.rejectedBy is string && data.rejectedBy.size() <= 128))
         && (!('applicationDate' in data) || (data.applicationDate is string && data.applicationDate.size() <= 60))
         && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 60))
+        && (!('accessRequestedAt' in data) || (data.accessRequestedAt is string && data.accessRequestedAt.size() <= 60))
+        && (!('accessRequestedByUid' in data) || (data.accessRequestedByUid is string && data.accessRequestedByUid.size() <= 128))
+        && (!('accessRequestedEmail' in data) || (data.accessRequestedEmail is string && data.accessRequestedEmail.size() <= 128))
         && (!('serviceRadiusKm' in data) || (data.serviceRadiusKm is number && data.serviceRadiusKm >= 1 && data.serviceRadiusKm <= 200))
         && (!('address' in data) || (data.address is string && data.address.size() <= 300))
         && (!('placeId' in data) || (data.placeId is string && data.placeId.size() <= 128))
@@ -143,7 +159,7 @@ service cloud.firestore {
         && (!('city' in data) || (data.city is string && data.city.size() <= 120))
         && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 20))
         && (!('subscriptionStatus' in data) || (data.subscriptionStatus in ['active', 'pending', 'failed', 'cancelled', 'inactive']))
-        && (!('paymentStatus' in data) || (data.paymentStatus in ['paid', 'pending', 'failed', 'cancelled']))
+        && (!('paymentStatus' in data) || (data.paymentStatus in ['paid', 'unverified', 'pending', 'failed', 'cancelled']))
         && (!('whopPaymentId' in data) || (data.whopPaymentId is string && data.whopPaymentId.size() <= 128))
         && (!('whopMembershipId' in data) || (data.whopMembershipId is string && data.whopMembershipId.size() <= 128))
         && (!('planId' in data) || (data.planId is string && data.planId.size() <= 128))

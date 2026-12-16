@@ -40,7 +40,7 @@ export interface BusinessProvider {
   isOffline?: boolean;
   isBusy?: boolean;
   address?: string;
-  approvalStatus?: 'pending' | 'approved' | 'rejected';
+  approvalStatus?: 'pending' | 'pending_review' | 'approved' | 'rejected';
   isApproved?: boolean;
   serviceRadiusKm?: number;
   approvedAt?: string;
@@ -49,13 +49,16 @@ export interface BusinessProvider {
   rejectedBy?: string;
   applicationDate?: string;
   createdAt?: string;
+  accessRequestedAt?: string;
+  accessRequestedByUid?: string;
+  accessRequestedEmail?: string;
   planName?: string;
   planAmount?: number;
   monthlyPrice?: number;
   subscriptionCurrency?: string;
   planId?: string;
   subscriptionStatus?: 'active' | 'pending' | 'failed' | 'cancelled' | 'inactive';
-  paymentStatus?: 'paid' | 'pending' | 'failed' | 'cancelled';
+  paymentStatus?: 'paid' | 'unverified' | 'pending' | 'failed' | 'cancelled';
   paymentReference?: string;
   paymentMode?: 'test' | 'live';
   whopPaymentId?: string;

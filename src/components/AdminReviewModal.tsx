@@ -318,7 +318,11 @@ export function AdminReviewModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isAdminUser]);
 
-  const handleAdminApproval = async (providerId: string, status: "approved" | "rejected") => {
+  const handleAdminApproval = async (
+    providerId: string,
+    status: "approved" | "rejected",
+    options?: { confirmPaymentPaid?: boolean }
+  ) => {
     if (!isVerifiedAdminUser(adminUser)) {
       setAdminActionNotice({
         type: "error",
@@ -329,20 +333,9 @@ export function AdminReviewModal({
     const targetProv = adminProviders.find((p) => p.id === providerId);
     if (!targetProv) return;
 
-    if (status === "approved") {
-      const payment = getVerifiedPaymentForProvider(targetProv);
-      if (payment.state !== "paid") {
-        setAdminActionNotice({
-          type: "error",
-          text: `Cannot approve ${targetProv.name}: a verified Whop payment is required first.`
-        });
-        return;
-      }
-    }
-
     setAdminActionNotice(null);
     setAdminActionBusyId(providerId);
-    const result = await updateProviderApprovalInFirestore(providerId, status);
+    const result = await updateProviderApprovalInFirestore(providerId, status, options);
     setAdminActionBusyId(null);
 
     if (!result.ok) {
@@ -358,7 +351,14 @@ export function AdminReviewModal({
       isApproved: status === "approved",
       updatedAt: result.timestamp,
       ...(status === "approved"
-        ? { approvedAt: result.timestamp, approvedBy: result.adminEmail }
+        ? {
+            approvedAt: result.timestamp,
+            approvedBy: result.adminEmail,
+            subscriptionStatus: "active",
+            ...(options?.confirmPaymentPaid
+              ? { paymentStatus: "paid", paidAt: result.timestamp }
+              : {})
+          }
         : { rejectedAt: result.timestamp, rejectedBy: result.adminEmail })
     };
 
@@ -376,7 +376,9 @@ export function AdminReviewModal({
     }
     setAdminActionNotice({
       type: "success",
-      text: `${targetProv.name} has been ${status} by ${result.adminEmail}.`
+      text: options?.confirmPaymentPaid
+        ? `${targetProv.name} has been approved and marked paid by ${result.adminEmail}.`
+        : `${targetProv.name} has been ${status} by ${result.adminEmail}.`
     });
   };
 
@@ -425,17 +427,20 @@ export function AdminReviewModal({
       prov,
       payment: getVerifiedPaymentForProvider(prov),
       effectiveStatus: (prov.approvalStatus === "pending" ||
+      prov.approvalStatus === "pending_review" ||
       prov.approvalStatus === "rejected" ||
       prov.approvalStatus === "approved"
         ? prov.approvalStatus
         : prov.isApproved === false
           ? "pending"
-          : "approved") as "pending" | "approved" | "rejected"
+          : "approved") as "pending" | "pending_review" | "approved" | "rejected"
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adminProviders, adminWhopPayments]);
 
-  const pendingCount = enrichedProviders.filter((i) => i.effectiveStatus === "pending").length;
+  const pendingCount = enrichedProviders.filter(
+    (i) => i.effectiveStatus === "pending" || i.effectiveStatus === "pending_review"
+  ).length;
   const approvedCount = enrichedProviders.filter((i) => i.effectiveStatus === "approved").length;
   const rejectedCount = enrichedProviders.filter((i) => i.effectiveStatus === "rejected").length;
   const paidProvidersCount = enrichedProviders.filter((i) => i.payment.state === "paid").length;
@@ -443,7 +448,12 @@ export function AdminReviewModal({
   const filteredProviders = useMemo(() => {
     const q = providerSearch.trim().toLowerCase();
     return enrichedProviders.filter((item) => {
-      if (providerFilter === "pending" && item.effectiveStatus !== "pending") return false;
+      if (
+        providerFilter === "pending" &&
+        item.effectiveStatus !== "pending" &&
+        item.effectiveStatus !== "pending_review"
+      )
+        return false;
       if (providerFilter === "approved" && item.effectiveStatus !== "approved") return false;
       if (providerFilter === "rejected" && item.effectiveStatus !== "rejected") return false;
       if (providerFilter === "paid" && item.payment.state !== "paid") return false;
@@ -885,7 +895,6 @@ export function AdminReviewModal({
                           const isExpanded = expandedAdminProviderId === prov.id;
                           const isBusy = adminActionBusyId === prov.id;
                           const isConfirmingDelete = confirmDeleteProviderId === prov.id;
-                          const canApprove = payment.state === "paid";
 
                           return (
                             <div
@@ -914,14 +923,14 @@ export function AdminReviewModal({
                                       </span>
                                       <span
                                         className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                                          effectiveStatus === "pending"
+                                          effectiveStatus === "pending" || effectiveStatus === "pending_review"
                                             ? "bg-amber-100 text-amber-800"
                                             : effectiveStatus === "rejected"
                                               ? "bg-red-100 text-red-700"
                                               : "bg-emerald-100 text-emerald-800"
                                         }`}
                                       >
-                                        {effectiveStatus}
+                                        {effectiveStatus === "pending_review" ? "Pending Review" : effectiveStatus}
                                       </span>
                                       <span
                                         className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
@@ -976,12 +985,8 @@ export function AdminReviewModal({
                                   </button>
                                   <button
                                     type="button"
-                                    disabled={!canApprove || isBusy}
-                                    title={
-                                      !canApprove
-                                        ? "Verified Whop payment required before approval"
-                                        : "Approve business listing"
-                                    }
+                                    disabled={isBusy}
+                                    title="Manually approve and activate business listing"
                                     onClick={() => void handleAdminApproval(prov.id, "approved")}
                                     className="px-4 py-2 rounded-full bg-black text-white text-[11px] font-bold hover:bg-neutral-800 cursor-pointer border-none disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                                   >
@@ -1068,6 +1073,32 @@ export function AdminReviewModal({
                                       ${prov.priceHour || 0}/hr • {prov.isOffline ? "Offline" : prov.isBusy ? "Busy" : "Online"}
                                     </span>
                                   </div>
+                                  {prov.accessRequestedAt && (
+                                    <div className="sm:col-span-2 lg:col-span-3 text-amber-800 bg-amber-50/70 border border-amber-200/70 rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                                      <span>
+                                        <Clock size={13} className="inline mr-1.5 -mt-0.5" />
+                                        Access requested by{" "}
+                                        <span className="font-bold">
+                                          {prov.accessRequestedEmail || prov.email || "provider"}
+                                        </span>{" "}
+                                        on {formatDateTime(prov.accessRequestedAt)}
+                                      </span>
+                                      {payment.state !== "paid" && (
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() =>
+                                            void handleAdminApproval(prov.id, "approved", {
+                                              confirmPaymentPaid: true
+                                            })
+                                          }
+                                          className="px-3 py-1.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold hover:bg-emerald-800 cursor-pointer border-none disabled:opacity-50"
+                                        >
+                                          Approve &amp; Mark Paid
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
                                   {prov.approvedBy && (
                                     <div className="sm:col-span-2 lg:col-span-3 text-emerald-800 bg-emerald-50/70 border border-emerald-200/70 rounded-2xl px-3.5 py-2">
                                       <CheckCircle2 size={13} className="inline mr-1.5 -mt-0.5" />
