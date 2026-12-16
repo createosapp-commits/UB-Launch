@@ -1985,7 +1985,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               }}
               className="text-xs font-bold text-[#7C7A9E] hover:text-[#1A1830] transition-colors cursor-pointer border-none bg-transparent p-0 inline-flex items-center gap-1.5"
             >
-              Already a partner? Sign in to Partner Portal <ArrowRight size={13} />
+              Sign in <ArrowRight size={13} />
             </button>
           </div>
         </div>
