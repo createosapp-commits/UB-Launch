@@ -1418,10 +1418,16 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   };
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-black font-sans flex flex-col">
+    <div className="min-h-screen relative isolate bg-[#F3F1FA] text-black font-sans flex flex-col">
+      {/* Subtle ambient color fields so frosted glass cards & sidebar visibly refract depth */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div className="absolute -top-32 -left-24 w-[34rem] h-[34rem] rounded-full bg-[#6450FF]/20 blur-[110px]" />
+        <div className="absolute top-[18%] -right-28 w-[32rem] h-[32rem] rounded-full bg-[#8C78FF]/22 blur-[120px]" />
+        <div className="absolute bottom-[-8rem] left-[28%] w-[36rem] h-[36rem] rounded-full bg-[#A596FF]/24 blur-[120px]" />
+      </div>
       
       {/* Dynamic Header */}
-      <header className="bg-white border-b border-black/5 px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40 shadow-sm">
+      <header className="bg-white/65 backdrop-blur-2xl border-b border-white/70 px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40 shadow-[0_8px_30px_rgba(26,24,48,0.05)]">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 bg-white border border-black/10 rounded-full flex items-center justify-center shadow-md overflow-hidden shrink-0">
             <img 
