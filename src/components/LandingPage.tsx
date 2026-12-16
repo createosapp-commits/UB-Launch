@@ -2097,18 +2097,6 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                 >
                   Contact
                 </button>
-                {isAdminUser && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      loadAdminProviders();
-                      setIsAdminReviewOpen(true);
-                    }}
-                    className="text-[10px] font-bold text-emerald-300 tracking-[0.2em] uppercase hover:text-white transition-colors cursor-pointer border-none bg-transparent p-0 m-0 outline-none"
-                  >
-                    Admin Review
-                  </button>
-                )}
               </div>
             </div>
 
