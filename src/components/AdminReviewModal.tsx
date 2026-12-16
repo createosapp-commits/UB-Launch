@@ -108,7 +108,7 @@ export function AdminReviewModal({
   const getVerifiedPaymentForProvider = (
     prov: BusinessProvider
   ): {
-    state: "paid" | "unpaid" | "failed";
+    state: "paid" | "unpaid" | "failed" | "refunded" | "cancelled";
     reference: string;
     subscriptionStatus: string;
     verifiedAt?: string;
@@ -129,6 +129,43 @@ export function AdminReviewModal({
     const latestPayment = matchedPayments[0];
     const hasVerifiedPaidWebhook = matchedPayments.some((wp) => wp.paymentStatus === "paid");
 
+    if (
+      latestPayment?.refunded === true ||
+      String(latestPayment?.eventType || "").toLowerCase().includes("refund")
+    ) {
+      return {
+        state: "refunded",
+        reference:
+          latestPayment?.whopPaymentId ||
+          latestPayment?.whopMembershipId ||
+          prov.whopPaymentId ||
+          prov.whopMembershipId ||
+          "None",
+        subscriptionStatus: latestPayment?.subscriptionStatus || prov.subscriptionStatus || "cancelled",
+        verifiedAt: latestPayment?.paymentDate || latestPayment?.verifiedAt,
+        source: "whop_webhook"
+      };
+    }
+
+    if (
+      latestPayment?.paymentStatus === "cancelled" ||
+      prov.paymentStatus === "cancelled" ||
+      (latestPayment?.subscriptionStatus === "cancelled" && !hasVerifiedPaidWebhook)
+    ) {
+      return {
+        state: "cancelled",
+        reference:
+          latestPayment?.whopPaymentId ||
+          latestPayment?.whopMembershipId ||
+          prov.whopPaymentId ||
+          prov.whopMembershipId ||
+          "None",
+        subscriptionStatus: latestPayment?.subscriptionStatus || prov.subscriptionStatus || "cancelled",
+        verifiedAt: latestPayment?.paymentDate || latestPayment?.verifiedAt,
+        source: latestPayment ? "whop_webhook" : "provider_record"
+      };
+    }
+
     if (hasVerifiedPaidWebhook) {
       const paidRecord = matchedPayments.find((wp) => wp.paymentStatus === "paid") || latestPayment;
       return {
@@ -141,7 +178,7 @@ export function AdminReviewModal({
           paidRecord?.id ||
           "Verified",
         subscriptionStatus: paidRecord?.subscriptionStatus || prov.subscriptionStatus || "active",
-        verifiedAt: paidRecord?.verifiedAt || prov.paidAt,
+        verifiedAt: paidRecord?.paymentDate || paidRecord?.verifiedAt || prov.paidAt,
         source: "whop_webhook"
       };
     }
@@ -160,7 +197,7 @@ export function AdminReviewModal({
           prov.whopMembershipId ||
           "None",
         subscriptionStatus: latestPayment?.subscriptionStatus || prov.subscriptionStatus || "failed",
-        verifiedAt: latestPayment?.verifiedAt,
+        verifiedAt: latestPayment?.paymentDate || latestPayment?.verifiedAt,
         source: latestPayment ? "whop_webhook" : "provider_record"
       };
     }
@@ -890,16 +927,22 @@ export function AdminReviewModal({
                                         className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
                                           payment.state === "paid"
                                             ? "bg-emerald-100 text-emerald-800"
-                                            : payment.state === "failed"
+                                            : payment.state === "failed" || payment.state === "refunded"
                                               ? "bg-red-100 text-red-700"
-                                              : "bg-black/8 text-black/60"
+                                              : payment.state === "cancelled"
+                                                ? "bg-amber-100 text-amber-800"
+                                                : "bg-black/8 text-black/60"
                                         }`}
                                       >
                                         {payment.state === "paid"
                                           ? "Whop Paid"
                                           : payment.state === "failed"
                                             ? "Payment Failed"
-                                            : "Unpaid"}
+                                            : payment.state === "refunded"
+                                              ? "Refunded"
+                                              : payment.state === "cancelled"
+                                                ? "Cancelled"
+                                                : "Unpaid"}
                                       </span>
                                     </div>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-black/60 font-medium">
@@ -1141,18 +1184,27 @@ export function AdminReviewModal({
                                 </span>
                                 <span
                                   className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
-                                    wp.paymentStatus === "paid"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : wp.paymentStatus === "failed"
-                                        ? "bg-red-100 text-red-700"
-                                        : "bg-black/8 text-black/60"
+                                    wp.refunded
+                                      ? "bg-red-100 text-red-700"
+                                      : wp.paymentStatus === "paid"
+                                        ? "bg-emerald-100 text-emerald-800"
+                                        : wp.paymentStatus === "failed"
+                                          ? "bg-red-100 text-red-700"
+                                          : wp.paymentStatus === "cancelled"
+                                            ? "bg-amber-100 text-amber-800"
+                                            : "bg-black/8 text-black/60"
                                   }`}
                                 >
-                                  {wp.paymentStatus || "unknown"}
+                                  {wp.refunded ? "refunded" : wp.paymentStatus || "unknown"}
                                 </span>
                                 {wp.subscriptionStatus && (
                                   <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-black/5 text-black/65">
                                     {wp.subscriptionStatus}
+                                  </span>
+                                )}
+                                {typeof wp.amount === "number" && (
+                                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black text-white tabular-nums">
+                                    {wp.currency || "ZAR"} {wp.amount.toFixed(2)}
                                   </span>
                                 )}
                               </div>
@@ -1160,10 +1212,15 @@ export function AdminReviewModal({
                                 Event: <span className="font-mono">{wp.eventType || "—"}</span> • Payment:{" "}
                                 <span className="font-mono">{wp.whopPaymentId || "—"}</span> • Membership:{" "}
                                 <span className="font-mono">{wp.whopMembershipId || "—"}</span>
+                                {wp.providerId && (
+                                  <>
+                                    {" "}• Business ID: <span className="font-mono">{wp.providerId}</span>
+                                  </>
+                                )}
                               </p>
                             </div>
                             <div className="text-left lg:text-right text-[11px] text-black/50 font-medium shrink-0">
-                              <div className="font-semibold text-black">{formatDateTime(wp.verifiedAt || wp.updatedAt)}</div>
+                              <div className="font-semibold text-black">{formatDateTime(wp.paymentDate || wp.verifiedAt || wp.updatedAt)}</div>
                               {wp.nextBillingDate && <div>Next billing: {formatDate(wp.nextBillingDate)}</div>}
                             </div>
                           </div>

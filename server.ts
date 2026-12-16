@@ -1182,19 +1182,23 @@ async function startServer() {
     whopPaymentId?: string;
     whopMembershipId?: string;
     planId?: string;
+    amount?: number;
+    currency?: string;
+    paymentDate?: string;
+    refunded?: boolean;
     paidAt?: string;
     nextBillingDate?: string;
     subscriptionEndDate?: string;
     cancelAtPeriodEnd?: boolean;
     idempotencyKey?: string;
-  }): Promise<{ updatedProviders: number; firestoreError?: string }> {
+  }): Promise<{ updatedProviders: number; resolvedProviderId?: string; firestoreError?: string }> {
     recordWhopStatusInMemory(params);
     if (!adminDb) {
       return { updatedProviders: 0, firestoreError: "Firebase Admin Firestore is not initialized." };
     }
 
     const nowIso = new Date().toISOString();
-    const resolvedPaidAt = params.paidAt || nowIso;
+    const resolvedPaidAt = params.paymentDate || params.paidAt || nowIso;
     const resolvedNextBilling =
       params.nextBillingDate ||
       (params.subscriptionStatus === "active" ? computeMonthlyPeriodEndIso(resolvedPaidAt) : undefined);
@@ -1210,9 +1214,13 @@ async function startServer() {
         paymentStatus: params.paymentStatus,
         subscriptionStatus: params.subscriptionStatus,
         providerEmail: String(params.providerEmail || "").trim().toLowerCase().slice(0, 128),
+        amount: typeof params.amount === "number" && Number.isFinite(params.amount) ? params.amount : WHOP_MONTHLY_PRICE,
+        currency: String(params.currency || WHOP_MONTHLY_CURRENCY).trim().toUpperCase().slice(0, 10),
+        paymentDate: resolvedPaidAt,
         verifiedAt: resolvedPaidAt,
         updatedAt: nowIso,
       };
+      if (params.refunded) paymentPayload.refunded = true;
       if (params.providerId) paymentPayload.providerId = String(params.providerId).slice(0, 128);
       if (params.firebaseUid) paymentPayload.firebaseUid = String(params.firebaseUid).slice(0, 128);
       if (params.whopPaymentId) paymentPayload.whopPaymentId = String(params.whopPaymentId).slice(0, 128);
@@ -1284,7 +1292,15 @@ async function startServer() {
         updatedCount++;
       }
 
-      return { updatedProviders: updatedCount };
+      const resolvedProviderId = params.providerId || targetDocMap.keys().next().value;
+      if (resolvedProviderId && !paymentPayload.providerId) {
+        await adminDb
+          .collection("whop_payments")
+          .doc(safeDocId)
+          .set({ providerId: String(resolvedProviderId).slice(0, 128) }, { merge: true });
+      }
+
+      return { updatedProviders: updatedCount, resolvedProviderId };
     } catch (err: any) {
       return {
         updatedProviders: 0,
@@ -1376,6 +1392,23 @@ async function startServer() {
         webhookHeaderId ||
         `whop-${crypto.createHash("sha256").update(rawBody).digest("hex").slice(0, 32)}`;
 
+      const rawAmount =
+        typeof data.final_amount === "number"
+          ? data.final_amount
+          : typeof data.amount === "number"
+            ? data.amount
+            : typeof data.total === "number"
+              ? data.total
+              : typeof data.subtotal === "number"
+                ? data.subtotal
+                : undefined;
+      const currency = String(data.currency || WHOP_MONTHLY_CURRENCY).trim().toUpperCase().slice(0, 10);
+      const paymentDate = normalizeWhopTimestampToIso(
+        data.paid_at || data.succeeded_at || data.created_at || data.timestamp
+      );
+      const isRefundedEvent =
+        eventType.toLowerCase().includes("refund") || rawStatus.toLowerCase() === "refunded";
+
       const persistResult = await persistVerifiedWhopStatusToFirestore({
         eventType,
         paymentStatus,
@@ -1386,6 +1419,10 @@ async function startServer() {
         whopPaymentId,
         whopMembershipId,
         planId: planId || EXPECTED_WHOP_PLAN_ID,
+        amount: rawAmount,
+        currency,
+        paymentDate,
+        refunded: isRefundedEvent,
         nextBillingDate: subscriptionStatus === "active" ? periodEndIso : undefined,
         subscriptionEndDate: subscriptionStatus === "cancelled" ? periodEndIso : undefined,
         cancelAtPeriodEnd: subscriptionStatus === "cancelled" ? true : false,

@@ -369,6 +369,10 @@ export interface WhopPaymentRecord {
   whopPaymentId?: string;
   whopMembershipId?: string;
   planId?: string;
+  amount?: number;
+  currency?: string;
+  paymentDate?: string;
+  refunded?: boolean;
   nextBillingDate?: string;
   subscriptionEndDate?: string;
   cancelAtPeriodEnd?: boolean;
@@ -407,6 +411,10 @@ export async function getWhopPaymentsFromFirestore(): Promise<WhopPaymentRecord[
         whopPaymentId: typeof data.whopPaymentId === "string" ? data.whopPaymentId : undefined,
         whopMembershipId: typeof data.whopMembershipId === "string" ? data.whopMembershipId : undefined,
         planId: typeof data.planId === "string" ? data.planId : undefined,
+        amount: typeof data.amount === "number" && Number.isFinite(data.amount) ? data.amount : undefined,
+        currency: typeof data.currency === "string" ? data.currency.toUpperCase() : undefined,
+        paymentDate: typeof data.paymentDate === "string" ? data.paymentDate : undefined,
+        refunded: data.refunded !== undefined ? Boolean(data.refunded) : undefined,
         nextBillingDate: typeof data.nextBillingDate === "string" ? data.nextBillingDate : undefined,
         subscriptionEndDate: typeof data.subscriptionEndDate === "string" ? data.subscriptionEndDate : undefined,
         cancelAtPeriodEnd: data.cancelAtPeriodEnd !== undefined ? Boolean(data.cancelAtPeriodEnd) : undefined,
