@@ -65,6 +65,10 @@
         "deletedConversations": {
           "type": "object",
           "description": "Per-business manual conversation deletion cutoff timestamps keyed by provider ID or normalized name"
+        },
+        "hiddenBookingIds": {
+          "type": "array",
+          "description": "Booking IDs hidden from the customer's booking history view"
         }
       },
       "required": ["name", "email", "phone", "address"]
@@ -247,6 +251,10 @@
         "notificationPrefs": {
           "type": "object",
           "description": "Business notification channel preferences"
+        },
+        "deletedChatCutoffs": {
+          "type": "object",
+          "description": "Per-booking chat history deletion cutoff timestamps keyed by bookingId"
         }
       },
       "required": ["name", "category", "phone", "email", "ownerName", "isOffline"]

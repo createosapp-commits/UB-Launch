@@ -31,8 +31,10 @@ import {
   isVerifiedAdminUser,
   signInWithGoogleAccount,
   updateProviderApprovalInFirestore,
+  updateCancellationRequestDecisionInFirestore,
   type WhopPaymentRecord
 } from "../firebaseService";
+import { formatZar } from "../lib/currency";
 import { GoogleIcon } from "./GoogleIcon";
 
 interface AdminReviewModalProps {
@@ -90,7 +92,10 @@ export function AdminReviewModal({
   const handleVerifyAdminWithGoogle = async () => {
     setVerifyError("");
     setIsVerifyingGoogle(true);
-    const { user, error } = await signInWithGoogleAccount();
+    const { user, error, redirected } = await signInWithGoogleAccount({ flow: "admin_verify" });
+    if (redirected) {
+      return;
+    }
     setIsVerifyingGoogle(false);
     if (!user) {
       setVerifyError(error || "Google sign-in was cancelled or failed.");
@@ -271,7 +276,7 @@ export function AdminReviewModal({
       const [remoteProviders, paymentRecords, bookingsRes, reviewsRes] = await Promise.all([
         getProvidersFromFirestore(),
         getWhopPaymentsFromFirestore(),
-        getBookingsFromFirestore(),
+        getBookingsFromFirestore({ role: "admin" }),
         getReviewsFromFirestore()
       ]);
 
@@ -379,6 +384,67 @@ export function AdminReviewModal({
       text: options?.confirmPaymentPaid
         ? `${targetProv.name} has been approved and marked paid by ${result.adminEmail}.`
         : `${targetProv.name} has been ${status} by ${result.adminEmail}.`
+    });
+  };
+
+  const handleCancellationDecision = async (
+    providerId: string,
+    decision: "approved" | "declined"
+  ) => {
+    if (!isVerifiedAdminUser(adminUser)) return;
+    const targetProv = adminProviders.find((p) => p.id === providerId);
+    if (!targetProv) return;
+
+    setAdminActionNotice(null);
+    setAdminActionBusyId(providerId);
+    const result = await updateCancellationRequestDecisionInFirestore(providerId, decision);
+    setAdminActionBusyId(null);
+
+    if (!result.ok) {
+      setAdminActionNotice({
+        type: "error",
+        text: result.error || "Could not update cancellation request in Firestore."
+      });
+      return;
+    }
+
+    const patch: Partial<BusinessProvider> =
+      decision === "approved"
+        ? {
+            cancellationRequested: true,
+            cancellationRequestStatus: "approved",
+            cancelAtPeriodEnd: true,
+            subscriptionStatus: "cancelled",
+            paymentStatus: "cancelled",
+            subscriptionEndDate: result.timestamp,
+            updatedAt: result.timestamp
+          }
+        : {
+            cancellationRequested: false,
+            cancellationRequestStatus: "declined",
+            updatedAt: result.timestamp
+          };
+
+    setAdminProviders((prev) => prev.map((p) => (p.id === providerId ? { ...p, ...patch } : p)));
+    try {
+      const saved = localStorage.getItem("service_map_registered_businesses");
+      if (saved) {
+        const list: BusinessProvider[] = JSON.parse(saved);
+        localStorage.setItem(
+          "service_map_registered_businesses",
+          JSON.stringify(list.map((p) => (p.id === providerId ? { ...p, ...patch } : p)))
+        );
+        window.dispatchEvent(new Event("businesses-updated"));
+      }
+    } catch {
+      // ignore storage error
+    }
+    setAdminActionNotice({
+      type: "success",
+      text:
+        decision === "approved"
+          ? `Approved subscription cancellation for ${targetProv.name}.`
+          : `Declined cancellation request for ${targetProv.name}.`
     });
   };
 
@@ -1075,7 +1141,7 @@ export function AdminReviewModal({
                                   <div>
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">Rate & Status</span>
                                     <span className="font-medium text-black">
-                                      ${prov.priceHour || 0}/hr • {prov.isOffline ? "Offline" : prov.isBusy ? "Busy" : "Online"}
+                                      {formatZar(prov.priceHour || 0)}/hr • {prov.isOffline ? "Offline" : prov.isBusy ? "Busy" : "Online"}
                                     </span>
                                   </div>
                                   {prov.accessRequestedAt && (
@@ -1112,13 +1178,35 @@ export function AdminReviewModal({
                                     </div>
                                   )}
                                   {prov.cancellationRequested && prov.cancellationReason && (
-                                    <div className="sm:col-span-2 lg:col-span-3 text-red-800 bg-red-50/75 border border-red-200/80 rounded-2xl px-3.5 py-2.5 space-y-1">
-                                      <div className="font-bold">
-                                        Cancellation requested{" "}
-                                        {prov.cancellationRequestedAt
-                                          ? `on ${formatDateTime(prov.cancellationRequestedAt)}`
-                                          : ""}
-                                        {prov.cancellationRequestStatus ? ` (${prov.cancellationRequestStatus})` : ""}
+                                    <div className="sm:col-span-2 lg:col-span-3 text-red-800 bg-red-50/75 border border-red-200/80 rounded-2xl px-3.5 py-2.5 space-y-2">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="font-bold">
+                                          Cancellation requested{" "}
+                                          {prov.cancellationRequestedAt
+                                            ? `on ${formatDateTime(prov.cancellationRequestedAt)}`
+                                            : ""}
+                                          {prov.cancellationRequestStatus ? ` (${prov.cancellationRequestStatus})` : ""}
+                                        </div>
+                                        {prov.cancellationRequestStatus === "pending" && (
+                                          <div className="flex items-center gap-2">
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() => void handleCancellationDecision(prov.id, "approved")}
+                                              className="px-3 py-1 rounded-full bg-red-700 text-white text-[10px] font-bold hover:bg-red-800 cursor-pointer border-none disabled:opacity-50"
+                                            >
+                                              Approve Cancellation
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={isBusy}
+                                              onClick={() => void handleCancellationDecision(prov.id, "declined")}
+                                              className="px-3 py-1 rounded-full bg-white text-black text-[10px] font-bold hover:bg-neutral-100 cursor-pointer border border-black/15 disabled:opacity-50"
+                                            >
+                                              Decline
+                                            </button>
+                                          </div>
+                                        )}
                                       </div>
                                       <p className="text-xs text-red-900/90 whitespace-pre-wrap">
                                         Reason: {prov.cancellationReason}

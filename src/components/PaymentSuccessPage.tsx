@@ -23,6 +23,7 @@ import {
   ensureFirebaseAuth,
   subscribeToAuthState,
   signInWithGoogleAccount,
+  consumeGoogleRedirectResult,
   signOutFirebase,
   findProviderByEmailInFirestore,
   setBusinessSessionToken,
@@ -262,6 +263,17 @@ export default function PaymentSuccessPage({
 
   useEffect(() => {
     let mounted = true;
+    consumeGoogleRedirectResult().then((outcome) => {
+      if (!mounted || !outcome) return;
+      if (outcome.user && !outcome.user.isAnonymous) {
+        setFirebaseUser(outcome.user);
+        setAuthError("");
+        void verifyPaymentWithBackend(outcome.user);
+      } else if (outcome.error) {
+        setAuthError(outcome.error);
+      }
+    });
+
     ensureFirebaseAuth().then((user) => {
       if (!mounted) return;
       if (user && !user.isAnonymous) {
@@ -306,7 +318,10 @@ export default function PaymentSuccessPage({
   const handleGoogleSignIn = async () => {
     setAuthError("");
     setIsSigningIn(true);
-    const { user, error } = await signInWithGoogleAccount();
+    const { user, error, redirected } = await signInWithGoogleAccount({ flow: "payment_success" });
+    if (redirected) {
+      return;
+    }
     setIsSigningIn(false);
 
     if (!user) {

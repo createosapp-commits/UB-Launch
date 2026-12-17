@@ -83,6 +83,7 @@ import {
   notifyClientJobDone,
   subscribeToFirestoreReviews,
   saveProviderToFirestore,
+  saveProviderDeletedChatCutoffs,
   deleteProviderFromFirestore,
   getProviderBankingApi,
   saveProviderBankingApi,
@@ -102,6 +103,7 @@ import {
   submitCancellationRequestInFirestore,
   resetPasswordWithFirebase
 } from "../firebaseService";
+import { formatZar } from "../lib/currency";
 import { auth } from "../firebaseClient";
 import {
   loadLocalReviews,
@@ -129,6 +131,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   // Saved success state triggers
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
+  const [bizChatError, setBizChatError] = useState<string | null>(null);
 
   // Business Banking & Booking Restriction Policy state
   const [bankingForm, setBankingForm] = useState<BusinessBankingDetails>({
@@ -218,14 +222,41 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   const [confirmDeleteChatBookingId, setConfirmDeleteChatBookingId] = useState<string | null>(null);
   const deletedChatsStorageKey = `urbandash_biz_deleted_chats_${String(currentBusiness.id || "default").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const [deletedChatCutoffs, setDeletedChatCutoffs] = useState<Record<string, number>>(() => {
+    const initial = currentBusiness.deletedChatCutoffs && typeof currentBusiness.deletedChatCutoffs === "object"
+      ? currentBusiness.deletedChatCutoffs
+      : {};
     try {
       const saved = localStorage.getItem(deletedChatsStorageKey);
       const parsed = saved ? JSON.parse(saved) : {};
-      return parsed && typeof parsed === "object" ? parsed : {};
+      return {
+        ...initial,
+        ...(parsed && typeof parsed === "object" ? parsed : {})
+      };
     } catch {
-      return {};
+      return initial;
     }
   });
+
+  useEffect(() => {
+    if (!currentBusiness.deletedChatCutoffs || typeof currentBusiness.deletedChatCutoffs !== "object") return;
+    setDeletedChatCutoffs((prev) => {
+      const merged = { ...prev };
+      let changed = false;
+      for (const [k, v] of Object.entries(currentBusiness.deletedChatCutoffs || {})) {
+        if (typeof v === "number" && v > (merged[k] || 0)) {
+          merged[k] = v;
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      try {
+        localStorage.setItem(deletedChatsStorageKey, JSON.stringify(merged));
+      } catch {
+        // Ignore storage error
+      }
+      return merged;
+    });
+  }, [currentBusiness.deletedChatCutoffs, deletedChatsStorageKey]);
 
   const getBizChatMsgMs = (m: ChatMessage): number => {
     if (m.createdAt) {
@@ -252,6 +283,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     } catch {
       // Ignore storage error
     }
+    void saveProviderDeletedChatCutoffs(currentBusiness.id, nextCutoffs);
     setActiveChatBookingId(null);
   };
 
@@ -328,16 +360,21 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     window.addEventListener("bookings-updated", loadState);
     window.addEventListener("storage", loadState);
 
-    // Subscribe to Firestore real-time bookings
-    const unsubBookings = subscribeToFirestoreBookings((firestoreBookings) => {
-      const matched = firestoreBookings
-        .filter((b) => matchesBusiness(b) && b.status !== "declined")
-        .sort(compareBookingsNewestFirst);
-      setBookings(matched);
-    });
+    // Subscribe to Firestore real-time bookings scoped to this provider
+    const unsubBookings = subscribeToFirestoreBookings(
+      { role: "business", providerId: currentBusiness.id },
+      (firestoreBookings) => {
+        const matched = firestoreBookings
+          .filter((b) => matchesBusiness(b) && b.status !== "declined")
+          .sort(compareBookingsNewestFirst);
+        setBookings(matched);
+      }
+    );
 
-    // Subscribe to Firestore real-time chat messages (merge & sort so local sends never disappear or duplicate)
-    const unsubChat = subscribeToFirestoreChatMessages((firestoreMsgs) => {
+    // Subscribe to Firestore real-time chat messages scoped to this provider
+    const unsubChat = subscribeToFirestoreChatMessages(
+      { role: "business", providerId: currentBusiness.id },
+      (firestoreMsgs) => {
       if (firestoreMsgs && firestoreMsgs.length > 0) {
         setMessages((prevLocal) => {
           const seenIds = new Set(firestoreMsgs.map((m) => m.id));
@@ -843,7 +880,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
       }
       syncInvoiceLocally(res.invoice);
       setInvoiceMode("view");
-      setInvoiceSentSuccessAlert(`Invoice #${res.invoice.invoiceNumber} updated ($${res.invoice.total.toFixed(2)}).`);
+      setInvoiceSentSuccessAlert(`Invoice #${res.invoice.invoiceNumber} updated (${formatZar(res.invoice.total)}).`);
       setTimeout(() => setInvoiceSentSuccessAlert(null), 4000);
       return;
     }
@@ -875,7 +912,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     setInvoiceModalBooking(null);
     setInvoiceModalRecord(null);
     setInvoiceSentSuccessAlert(
-      `Invoice #${res.invoice.invoiceNumber} ($${res.invoice.total.toFixed(2)}) issued with your banking details & sent to customer!`
+      `Invoice #${res.invoice.invoiceNumber} (${formatZar(res.invoice.total)}) issued with your banking details & sent to customer!`
     );
     setTimeout(() => setInvoiceSentSuccessAlert(null), 5000);
   };
@@ -1063,11 +1100,12 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   // Send message with registered business display name
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
+    setBizChatError(null);
     const rawText = inputText.trim();
     if (!rawText || !activeChatBookingId) return;
 
     if (rawText.length > 1000) {
-      alert("Your message exceeds safe length threshold (max 1000 characters).");
+      setBizChatError("Your message exceeds the maximum allowed length (1000 characters).");
       return;
     }
 
@@ -1182,39 +1220,45 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     return sum + ((b.priceHour || 0) * hours);
   }, 0);
 
-  // Messaging channels: resolve actual registered customer name per booking
-  const chatChannels = bookings.map((b) => {
-    const cutoffMs = deletedChatCutoffs[b.id] || 0;
-    const channelMsgs = messages.filter((m) => m.bookingId === b.id && (cutoffMs === 0 || getBizChatMsgMs(m) > cutoffMs));
-    const latestClientMsgName = [...channelMsgs]
-      .reverse()
-      .find(
-        (m) =>
-          m.sender === "client" &&
-          m.senderName &&
-          m.senderName.trim() &&
-          m.senderName.trim().toLowerCase() !== "client" &&
-          m.senderName.trim().toLowerCase() !== "customer"
-      )?.senderName;
-    const rawBookingName = (b.clientName || "").trim();
-    const hasCustomBookingName =
-      rawBookingName.length > 0 &&
-      rawBookingName.toLowerCase() !== "client" &&
-      rawBookingName.toLowerCase() !== "customer";
-    const resolvedClientName =
-      latestClientMsgName ||
-      (hasCustomBookingName ? rawBookingName : b.clientEmail || "Registered Customer");
+  // Messaging channels: resolve actual registered customer name per booking and hide deleted empty threads
+  const chatChannels = bookings
+    .filter((b) => {
+      const cutoffMs = deletedChatCutoffs[b.id] || 0;
+      if (cutoffMs === 0) return true;
+      return messages.some((m) => m.bookingId === b.id && getBizChatMsgMs(m) > cutoffMs);
+    })
+    .map((b) => {
+      const cutoffMs = deletedChatCutoffs[b.id] || 0;
+      const channelMsgs = messages.filter((m) => m.bookingId === b.id && (cutoffMs === 0 || getBizChatMsgMs(m) > cutoffMs));
+      const latestClientMsgName = [...channelMsgs]
+        .reverse()
+        .find(
+          (m) =>
+            m.sender === "client" &&
+            m.senderName &&
+            m.senderName.trim() &&
+            m.senderName.trim().toLowerCase() !== "client" &&
+            m.senderName.trim().toLowerCase() !== "customer"
+        )?.senderName;
+      const rawBookingName = (b.clientName || "").trim();
+      const hasCustomBookingName =
+        rawBookingName.length > 0 &&
+        rawBookingName.toLowerCase() !== "client" &&
+        rawBookingName.toLowerCase() !== "customer";
+      const resolvedClientName =
+        latestClientMsgName ||
+        (hasCustomBookingName ? rawBookingName : b.clientEmail || "Registered Customer");
 
-    return {
-      bookingId: b.id,
-      clientName: resolvedClientName,
-      serviceName: b.serviceName,
-      scheduledTime: b.scheduledTime,
-      address: b.address,
-      status: b.status,
-      lastMessage: channelMsgs.slice(-1)[0]?.text || "No messages yet"
-    };
-  });
+      return {
+        bookingId: b.id,
+        clientName: resolvedClientName,
+        serviceName: b.serviceName,
+        scheduledTime: b.scheduledTime,
+        address: b.address,
+        status: b.status,
+        lastMessage: channelMsgs.slice(-1)[0]?.text || "No messages yet"
+      };
+    });
 
   const handleUploadBrandingImage = async (kind: "logo" | "profile", file?: File | null) => {
     if (!file) return;
@@ -1467,6 +1511,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
   const handleDeleteAccount = async () => {
     try {
+      setDeleteAccountError(null);
       const saved = localStorage.getItem("service_map_registered_businesses");
       if (saved) {
         const list: BusinessProvider[] = JSON.parse(saved);
@@ -1479,7 +1524,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
       onLogout();
     } catch (err) {
       console.error("Error deleting business account:", err);
-      alert("Failed to delete account. Please try again.");
+      setDeleteAccountError("Failed to delete account. Please try again.");
     }
   };
 
@@ -1729,10 +1774,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   {/* Stats Counter 3 - Settled Revenue */}
                   <div className="liquid-glass-premium p-5 rounded-3xl space-y-1.5 relative overflow-hidden">
                     <span className="text-[11px] font-semibold text-black/50 block">Settled Revenue</span>
-                    <span className="text-3xl font-black text-black block tabular-nums">${totalPaidRevenue.toFixed(0)}</span>
+                    <span className="text-3xl font-black text-black block tabular-nums">{formatZar(totalPaidRevenue, 0)}</span>
                     <p className="text-[11px] text-emerald-700 font-semibold tabular-nums">
                       {totalPendingInvoiceRevenue > 0 
-                        ? `$${totalPendingInvoiceRevenue.toFixed(0)} pending payment` 
+                        ? `${formatZar(totalPendingInvoiceRevenue, 0)} pending payment` 
                         : "All invoiced jobs settled"}
                     </p>
                     <div className="absolute right-4 bottom-4 w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center pointer-events-none">
@@ -1982,18 +2027,18 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 }`}>
                                   <Receipt size={12} />
                                   {effectiveInv.status === "paid"
-                                    ? `Paid $${effectiveInv.total.toFixed(2)}`
+                                    ? `Paid ${formatZar(effectiveInv.total)}`
                                     : effectiveInv.status === "payment_submitted"
-                                    ? `Proof Submitted ($${effectiveInv.total.toFixed(2)})`
+                                    ? `Proof Submitted (${formatZar(effectiveInv.total)})`
                                     : effectiveInv.status === "additional_proof_requested"
-                                    ? `Proof Requested ($${effectiveInv.total.toFixed(2)})`
+                                    ? `Proof Requested (${formatZar(effectiveInv.total)})`
                                     : effectiveInv.status === "arrangement_approved"
-                                    ? `Arrangement ($${effectiveInv.total.toFixed(2)})`
+                                    ? `Arrangement (${formatZar(effectiveInv.total)})`
                                     : effectiveInv.status === "overdue"
-                                    ? `Overdue: $${effectiveInv.total.toFixed(2)}`
+                                    ? `Overdue: ${formatZar(effectiveInv.total)}`
                                     : effectiveInv.status === "void"
-                                    ? `Voided ($${effectiveInv.total.toFixed(2)})`
-                                    : `Invoice Due: $${effectiveInv.total.toFixed(2)}`}
+                                    ? `Voided (${formatZar(effectiveInv.total)})`
+                                    : `Invoice Due: ${formatZar(effectiveInv.total)}`}
                                 </span>
                               </>
                             )}
@@ -2161,7 +2206,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         <Bell size={38} className="mx-auto text-black/15 stroke-[1.5]" />
                         <h4 className="font-bold text-black">No jobs yet</h4>
                         <p className="text-xs text-black/45 max-w-sm mx-auto">
-                          You are currently {currentBusiness.isOffline ? "offline" : "online"} near Scottsville. New customer requests matching your services will appear here.
+                          You are currently {currentBusiness.isOffline ? "offline" : "online"} in {currentBusiness.suburb || currentBusiness.city || "your service area"}. New customer requests matching your services will appear here.
                         </p>
                       </div>
                     )}
@@ -2231,14 +2276,14 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   <div className="liquid-glass-premium p-5 rounded-3xl space-y-1">
                     <span className="text-[11px] font-semibold text-black/50 block">Total Outstanding</span>
                     <span className="text-3xl font-black text-amber-700 tabular-nums block">
-                      ${totalPendingInvoiceRevenue.toFixed(2)}
+                      {formatZar(totalPendingInvoiceRevenue)}
                     </span>
                     <p className="text-[11px] text-black/45 font-medium">Direct EFT payable to you</p>
                   </div>
                   <div className="liquid-glass-premium p-5 rounded-3xl space-y-1">
                     <span className="text-[11px] font-semibold text-black/50 block">Settled / Paid</span>
                     <span className="text-3xl font-black text-emerald-700 tabular-nums block">
-                      ${totalPaidRevenue.toFixed(2)}
+                      {formatZar(totalPaidRevenue)}
                     </span>
                     <p className="text-[11px] text-black/45 font-medium">100% direct to business</p>
                   </div>
@@ -2371,7 +2416,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
                               <div className="flex flex-wrap items-center gap-2 shrink-0">
                                 <span className="text-base font-black text-black tabular-nums mr-2">
-                                  ${inv.total.toFixed(2)}
+                                  {formatZar(inv.total)}
                                 </span>
                                 <GlassButton
                                   onClick={() => void openViewInvoiceModal(inv)}
@@ -2578,7 +2623,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           });
                         })()}
 
-                        {messages.filter(m => m.bookingId === activeChatBookingId).length === 0 && (
+                        {messages.filter((m) => m.bookingId === activeChatBookingId && ((deletedChatCutoffs[activeChatBookingId] || 0) === 0 || getBizChatMsgMs(m) > (deletedChatCutoffs[activeChatBookingId] || 0))).length === 0 && (
                           <div className="h-full flex flex-col items-center justify-center text-center text-black/30 space-y-1 py-12">
                             <MessageSquare className="text-black/15" size={32} />
                             <p className="text-xs font-bold text-black/50">Start a conversation</p>
@@ -2600,7 +2645,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               <div className="flex items-center gap-2 min-w-0">
                                 <Receipt size={13} className="text-black/60 shrink-0" />
                                 <span className="font-bold text-black truncate">
-                                  Invoice #{chatInv.invoiceNumber} (${chatInv.total.toFixed(2)})
+                                  Invoice #{chatInv.invoiceNumber} ({formatZar(chatInv.total)})
                                 </span>
                                 {hasReq && (
                                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900">
@@ -2700,12 +2745,20 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       })()}
 
                       {/* Chat Input form */}
+                      {bizChatError && (
+                        <div className="px-4 pt-2 text-xs font-semibold text-red-700 bg-red-50 border-t border-red-200 flex items-center gap-1.5">
+                          <AlertCircle size={13} /> {bizChatError}
+                        </div>
+                      )}
                       <form onSubmit={handleSendMessage} className="p-4 border-t border-black/5 flex items-center gap-3 bg-stone-50/40 shrink-0">
                         <input
                           type="text"
                           placeholder="Type message..."
                           value={inputText}
-                          onChange={(e) => setInputText(e.target.value)}
+                          onChange={(e) => {
+                            setInputText(e.target.value);
+                            if (bizChatError) setBizChatError(null);
+                          }}
                           className="flex-1 text-sm bg-white border border-black/10 rounded-2xl px-4 py-3 focus:outline-none focus:border-black font-medium text-black"
                         />
                         <button
@@ -3580,6 +3633,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       Deleting your provider account will permanently remove your business profile, service details, and history.
                     </p>
 
+                    {deleteAccountError && (
+                      <div className="mb-3 px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                        {deleteAccountError}
+                      </div>
+                    )}
                     {!showDeleteConfirm ? (
                       <button
                         type="button"
@@ -3865,7 +3923,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         </div>
                         <div className="flex items-end justify-between text-xs pb-2">
                           <span className="text-black/50 font-medium">Service Subtotal:</span>
-                          <span className="font-black text-black tabular-nums">${effectiveServiceCharge.toFixed(2)}</span>
+                          <span className="font-black text-black tabular-nums">{formatZar(effectiveServiceCharge)}</span>
                         </div>
                       </div>
                     </div>
@@ -3888,11 +3946,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               <div className="flex-1 pr-3">
                                 <p className="font-bold text-black">{item.description}</p>
                                 <p className="text-[11px] text-black/40">
-                                  {item.quantity} × ${item.unitPrice.toFixed(2)}
+                                  {item.quantity} × {formatZar(item.unitPrice)}
                                 </p>
                               </div>
                               <div className="flex items-center gap-3">
-                                <span className="font-bold text-black">${item.amount.toFixed(2)}</span>
+                                <span className="font-bold text-black">{formatZar(item.amount)}</span>
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveItemFromInvoice(item.id)}
@@ -3928,7 +3986,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             type="number"
                             min="0"
                             step="0.5"
-                            placeholder="Price ($)"
+                            placeholder="Price (R)"
                             value={newItemPrice || ""}
                             onChange={(e) => setNewItemPrice(Math.max(0, parseFloat(e.target.value) || 0))}
                             className="w-24 text-xs px-2 py-2 bg-white border border-black/10 rounded-xl font-bold"
@@ -4003,27 +4061,27 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         <span>
                           {invoicePricingMode === "flat"
                             ? `${invoiceServiceLabel.trim() || invoiceModalBooking.serviceName || "Service Cost"}:`
-                            : `Labor (${invoiceHours} hrs @ $${invoiceHourlyRate}/hr):`}
+                            : `Labor (${invoiceHours} hrs @ ${formatZar(invoiceHourlyRate)}/hr):`}
                         </span>
-                        <span className="font-bold text-black">${effectiveServiceCharge.toFixed(2)}</span>
+                        <span className="font-bold text-black">{formatZar(effectiveServiceCharge)}</span>
                       </div>
                       {effectiveItemsTotal > 0 && (
                         <div className="flex justify-between text-black/60">
                           <span>Materials & Parts:</span>
-                          <span className="font-bold text-black">${effectiveItemsTotal.toFixed(2)}</span>
+                          <span className="font-bold text-black">{formatZar(effectiveItemsTotal)}</span>
                         </div>
                       )}
                       <div className="flex justify-between text-black/60">
                         <span>Subtotal:</span>
-                        <span className="font-bold text-black">${effectiveSubtotal.toFixed(2)}</span>
+                        <span className="font-bold text-black">{formatZar(effectiveSubtotal)}</span>
                       </div>
                       <div className="flex justify-between text-black/60">
                         <span>VAT / Tax ({invoiceTaxRate}%):</span>
-                        <span className="font-bold text-black">${effectiveTax.toFixed(2)}</span>
+                        <span className="font-bold text-black">{formatZar(effectiveTax)}</span>
                       </div>
                       <div className="border-t border-black/10 pt-2 flex justify-between items-center text-sm">
                         <span className="font-black text-black uppercase tracking-wide">Total Payable Directly to You:</span>
-                        <span className="font-black text-xl text-black">${effectiveTotal.toFixed(2)}</span>
+                        <span className="font-black text-xl text-black">{formatZar(effectiveTotal)}</span>
                       </div>
                     </div>
                   </>
@@ -4218,13 +4276,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           </div>
                           {viewInv.paymentArrangement?.status === "requested" && (
                             <p className="text-[11px] text-amber-900 bg-amber-50 p-2.5 rounded-xl border border-amber-200">
-                              Customer proposed paying <strong>${(viewInv.paymentArrangement.requestedAmount ?? viewInv.total).toFixed(2)}</strong> by <strong>{viewInv.paymentArrangement.requestedDate}</strong>.
+                              Customer proposed paying <strong>{formatZar(viewInv.paymentArrangement.requestedAmount ?? viewInv.total)}</strong> by <strong>{viewInv.paymentArrangement.requestedDate}</strong>.
                               {viewInv.paymentArrangement.requestedNotes ? ` Note: "${viewInv.paymentArrangement.requestedNotes}"` : ""}
                             </p>
                           )}
                           {viewInv.paymentArrangement?.status === "approved" && (
                             <p className="text-[11px] text-indigo-900 bg-indigo-50 p-2.5 rounded-xl border border-indigo-200">
-                              Agreed: <strong>${(viewInv.paymentArrangement.agreedAmount ?? viewInv.total).toFixed(2)}</strong> by <strong>{viewInv.paymentArrangement.agreedDate}</strong>. Continued bookings: {viewInv.paymentArrangement.allowContinuedBookings !== false ? "Allowed" : "Restricted"}.
+                              Agreed: <strong>{formatZar(viewInv.paymentArrangement.agreedAmount ?? viewInv.total)}</strong> by <strong>{viewInv.paymentArrangement.agreedDate}</strong>. Continued bookings: {viewInv.paymentArrangement.allowContinuedBookings !== false ? "Allowed" : "Restricted"}.
                             </p>
                           )}
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -4240,7 +4298,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               step="0.01"
                               value={arrangementAmountInput}
                               onChange={(e) => setArrangementAmountInput(e.target.value)}
-                              placeholder="Agreed amount ($)"
+                              placeholder="Agreed amount (R)"
                               className="text-xs px-3 py-2 bg-white border border-black/10 rounded-xl font-semibold"
                             />
                           </div>
@@ -4296,19 +4354,19 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               <p className="text-[11px] text-black/40">
                                 {viewInv.pricingMode === "flat"
                                   ? "Custom service price"
-                                  : `${viewInv.hoursWorked} hrs @ $${viewInv.hourlyRate}/hr`}
+                                  : `${viewInv.hoursWorked} hrs @ ${formatZar(viewInv.hourlyRate)}/hr`}
                               </p>
                             </div>
-                            <span className="font-bold text-black">${viewInv.laborTotal.toFixed(2)}</span>
+                            <span className="font-bold text-black">{formatZar(viewInv.laborTotal)}</span>
                           </div>
 
                           {viewInv.items?.map((it) => (
                             <div key={it.id} className="p-3 flex justify-between bg-white">
                               <div>
                                 <p className="font-bold text-black">{it.description}</p>
-                                <p className="text-[11px] text-black/40">{it.quantity} × ${it.unitPrice.toFixed(2)}</p>
+                                <p className="text-[11px] text-black/40">{it.quantity} × {formatZar(it.unitPrice)}</p>
                               </div>
-                              <span className="font-bold text-black">${it.amount.toFixed(2)}</span>
+                              <span className="font-bold text-black">{formatZar(it.amount)}</span>
                             </div>
                           ))}
                         </div>
@@ -4318,15 +4376,15 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       <div className="bg-neutral-50 rounded-2xl p-4 space-y-1.5 text-xs">
                         <div className="flex justify-between text-black/60">
                           <span>Subtotal:</span>
-                          <span className="font-bold text-black">${viewInv.subtotal.toFixed(2)}</span>
+                          <span className="font-bold text-black">{formatZar(viewInv.subtotal)}</span>
                         </div>
                         <div className="flex justify-between text-black/60">
                           <span>VAT / Tax:</span>
-                          <span className="font-bold text-black">${viewInv.tax.toFixed(2)}</span>
+                          <span className="font-bold text-black">{formatZar(viewInv.tax)}</span>
                         </div>
                         <div className="border-t border-black/10 pt-2 flex justify-between text-sm">
                           <span className="font-black text-black uppercase tracking-wider">Total:</span>
-                          <span className="font-black text-xl text-black">${viewInv.total.toFixed(2)}</span>
+                          <span className="font-black text-xl text-black">{formatZar(viewInv.total)}</span>
                         </div>
                       </div>
 
@@ -4437,8 +4495,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       <>
                         <Send size={13} />
                         {invoiceMode === "edit"
-                          ? `Save Invoice Changes ($${effectiveTotal.toFixed(2)})`
-                          : `Send Invoice to Client ($${effectiveTotal.toFixed(2)})`}
+                          ? `Save Invoice Changes (${formatZar(effectiveTotal)})`
+                          : `Send Invoice to Client (${formatZar(effectiveTotal)})`}
                       </>
                     )}
                   </button>

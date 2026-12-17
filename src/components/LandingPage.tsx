@@ -10,7 +10,6 @@ import {
   validateClientEmail,
   validateClientPhone,
   reportSecurityEvent,
-  hashPasswordClient,
   verifyPasswordClient
 } from "../lib/security";
 import {
@@ -29,6 +28,10 @@ import {
 import { GoogleIcon } from "./GoogleIcon";
 import {
   signInWithGoogleAccount,
+  consumeGoogleRedirectResult,
+  signInWithFirebaseAccount,
+  registerWithFirebaseAccount,
+  linkPasswordCredentialToCurrentUser,
   signOutFirebase,
   subscribeToAuthState,
   saveClientProfile,
@@ -40,6 +43,7 @@ import {
   isAdminEmail,
   isVerifiedAdminUser,
   setBusinessSessionToken,
+  setCustomerSessionToken,
   saveProviderBankingApi,
   establishBusinessSessionFromFirebase,
   establishCustomerSession,
@@ -235,7 +239,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       if (fbUser && !fbUser.isAnonymous) {
         const emailAddr = (fbUser.email || "").trim().toLowerCase();
         const accounts = getStoredClientAccounts();
-        const hasLocal = accounts.some((a) => String(a.email || "").trim().toLowerCase() === emailAddr && Boolean(a.password));
+        const hasLocal = accounts.some((a) => String(a.email || "").trim().toLowerCase() === emailAddr && Boolean(a.hasPassword || a.password));
         let hasCurrent = false;
         try {
           const cur = localStorage.getItem("service_map_current_user");
@@ -296,23 +300,14 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     }
   };
 
-  const handleCustomerGoogleAuth = async () => {
-    setGoogleAuthError("");
-    setIsGoogleLoading(true);
-    const { user, error } = await signInWithGoogleAccount();
-    if (!user) {
-      setIsGoogleLoading(false);
-      if (error) setGoogleAuthError(error);
-      return;
-    }
-
+  const completeCustomerGoogleAuth = async (user: FirebaseUser) => {
     const emailAddr = (user.email || "").trim().toLowerCase();
     const accounts = getStoredClientAccounts();
     const localAcc = accounts.find((a) => String(a.email || "").trim().toLowerCase() === emailAddr);
     const existingProfile = await getClientProfile(user.uid).catch(() => null);
     setIsGoogleLoading(false);
 
-    if ((localAcc && localAcc.password) || existingProfile?.hasPassword) {
+    if ((localAcc && (localAcc.hasPassword || localAcc.password)) || existingProfile?.hasPassword) {
       // Returning Google user who already set a password -> log straight in
       setGoogleUser(user);
       await syncGoogleClientSession(user, true);
@@ -323,10 +318,26 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     }
 
     // First-time Google sign-up -> require password before completing registration
+    setIsGoogleAuthOpen(true);
     setPendingGoogleCustomer(user);
     setPendingGooglePassword("");
     setPendingGooglePhone(existingProfile?.phone || "");
     setGoogleAuthError("");
+  };
+
+  const handleCustomerGoogleAuth = async () => {
+    setGoogleAuthError("");
+    setIsGoogleLoading(true);
+    const { user, error, redirected } = await signInWithGoogleAccount({ flow: "customer" });
+    if (redirected) {
+      return;
+    }
+    if (!user) {
+      setIsGoogleLoading(false);
+      if (error) setGoogleAuthError(error);
+      return;
+    }
+    await completeCustomerGoogleAuth(user);
   };
 
   const handleCompletePendingGoogleCustomer = async (e: FormEvent) => {
@@ -350,16 +361,21 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     }
 
     const fbUser = pendingGoogleCustomer;
+    const linkRes = await linkPasswordCredentialToCurrentUser(pw);
+    if (!linkRes.linked) {
+      setGoogleAuthError(linkRes.error || "Could not link password to your Google account. Please try again.");
+      return;
+    }
+
     const displayName = sanitizeClientString(fbUser.displayName || fbUser.email?.split("@")[0] || "Urban Dash User").slice(0, 80);
     const emailAddr = sanitizeClientString((fbUser.email || "").trim().toLowerCase()).slice(0, 128);
     const cleanPhone = sanitizeClientString(phone).slice(0, 20);
 
-    const hashedPassword = await hashPasswordClient(pw);
     const newAccount = {
       uid: fbUser.uid,
       name: displayName,
       email: emailAddr,
-      password: hashedPassword,
+      hasPassword: true,
       phone: cleanPhone,
       address: "",
       photoURL: fbUser.photoURL || "",
@@ -441,16 +457,24 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     }
 
     const accounts = getStoredClientAccounts();
-    if (emailStr === "client@urbandash.io" || accounts.some((a) => String(a.email || "").trim().toLowerCase() === emailStr)) {
+    if (accounts.some((a) => String(a.email || "").trim().toLowerCase() === emailStr)) {
       setGoogleAuthError("An account with this email already exists. Please log in instead.");
       return;
     }
 
-    const hashedPassword = await hashPasswordClient(pw);
+    setIsGoogleLoading(true);
+    const fbReg = await registerWithFirebaseAccount(emailStr, pw);
+    if (!fbReg.user) {
+      setIsGoogleLoading(false);
+      setGoogleAuthError(fbReg.error || "Unable to create customer account.");
+      return;
+    }
+
     const newAcc = {
+      uid: fbReg.user.uid,
       name,
       email: emailStr,
-      password: hashedPassword,
+      hasPassword: true,
       phone,
       address: "",
       authProvider: "email"
@@ -460,6 +484,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       accounts.push(newAcc);
       localStorage.setItem("service_map_client_accounts", JSON.stringify(accounts));
       const sessionUser = {
+        uid: fbReg.user.uid,
         name,
         email: emailStr,
         phone,
@@ -470,8 +495,23 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     } catch (err) {
       console.error(err);
     }
-    void establishCustomerSession({ email: emailStr, name });
 
+    await saveClientProfile(fbReg.user.uid, {
+      name,
+      email: emailStr,
+      phone,
+      address: "",
+      hasPassword: true
+    }).catch(() => {});
+
+    await establishCustomerSession({
+      email: emailStr,
+      name,
+      clientId: fbReg.user.uid
+    });
+
+    setGoogleUser(fbReg.user);
+    setIsGoogleLoading(false);
     setCustomerManualPassword("");
     setIsGoogleAuthOpen(false);
     onNavigateToBooking();
@@ -494,74 +534,83 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       return;
     }
 
-    if (emailStr === "client@urbandash.io" && pw === "password") {
-      const demoUser = {
-        name: "Alex Morgan",
-        email: "client@urbandash.io",
-        phone: "+27 82 555 0199",
-        address: "32 Epworth School Rd, Scottsville, PMB",
-        authProvider: "email"
-      };
-      try {
-        localStorage.setItem("service_map_current_user", JSON.stringify(demoUser));
-      } catch (err) {
-        console.error(err);
-      }
-      void establishCustomerSession({ email: demoUser.email, name: demoUser.name });
-      setCustomerManualPassword("");
-      setIsGoogleAuthOpen(false);
-      onNavigateToBooking();
-      return;
-    }
-
+    setIsGoogleLoading(true);
+    let fbSignIn = await signInWithFirebaseAccount(emailStr, pw);
     const accounts = getStoredClientAccounts();
     const matched = accounts.find((a) => String(a.email || "").trim().toLowerCase() === emailStr);
-    if (!matched) {
-      setGoogleAuthError("No customer account found with this email.");
-      return;
+
+    if (!fbSignIn.user) {
+      if (
+        matched?.password &&
+        (fbSignIn.code === "auth/user-not-found" || fbSignIn.code === "auth/invalid-credential")
+      ) {
+        const legacyValid = await verifyPasswordClient(pw, matched.password);
+        if (legacyValid) {
+          const upgraded = await registerWithFirebaseAccount(emailStr, pw);
+          if (upgraded.user) {
+            fbSignIn = { user: upgraded.user };
+          }
+        }
+      }
     }
-    const isPasswordValid = await verifyPasswordClient(pw, matched.password);
-    if (!isPasswordValid) {
-      setGoogleAuthError("Incorrect password. Please try again.");
+
+    if (!fbSignIn.user) {
+      setIsGoogleLoading(false);
+      setGoogleAuthError(fbSignIn.error || "Incorrect email or password.");
       return;
     }
 
+    const existingProfile = await getClientProfile(fbSignIn.user.uid).catch(() => null);
     const sessionUser = {
-      uid: matched.uid,
-      name: matched.name,
-      email: matched.email,
-      phone: matched.phone || "",
-      address: matched.address || "",
-      photoURL: matched.photoURL || "",
-      authProvider: matched.authProvider || "email"
+      uid: fbSignIn.user.uid,
+      name: existingProfile?.name || matched?.name || fbSignIn.user.displayName || emailStr.split("@")[0],
+      email: emailStr,
+      phone: existingProfile?.phone || matched?.phone || "",
+      address: existingProfile?.address || matched?.address || "",
+      photoURL: fbSignIn.user.photoURL || matched?.photoURL || "",
+      authProvider: matched?.authProvider || "email"
     };
     try {
+      const updatedAccounts = accounts.filter((a) => String(a.email || "").trim().toLowerCase() !== emailStr);
+      updatedAccounts.push({
+        uid: fbSignIn.user.uid,
+        name: sessionUser.name,
+        email: sessionUser.email,
+        phone: sessionUser.phone,
+        address: sessionUser.address,
+        photoURL: sessionUser.photoURL,
+        hasPassword: true,
+        authProvider: sessionUser.authProvider
+      });
+      localStorage.setItem("service_map_client_accounts", JSON.stringify(updatedAccounts));
       localStorage.setItem("service_map_current_user", JSON.stringify(sessionUser));
     } catch (err) {
       console.error(err);
     }
-    void establishCustomerSession({
+
+    await saveClientProfile(fbSignIn.user.uid, {
+      name: sessionUser.name,
+      email: sessionUser.email,
+      phone: sessionUser.phone,
+      address: sessionUser.address,
+      hasPassword: true
+    }).catch(() => {});
+
+    await establishCustomerSession({
       email: sessionUser.email,
       name: sessionUser.name,
       clientId: sessionUser.uid
     });
 
+    setGoogleUser(fbSignIn.user);
+    setIsGoogleLoading(false);
     setCustomerManualPassword("");
     setIsGoogleAuthOpen(false);
     onNavigateToBooking();
   };
 
-  const handlePartnerGoogleLogin = async () => {
-    setLoginError("");
-    setRegistrationError("");
-    setIsGoogleLoading(true);
-    const { user, error } = await signInWithGoogleAccount();
+  const completePartnerGoogleLogin = async (user: FirebaseUser) => {
     setIsGoogleLoading(false);
-    if (!user) {
-      if (error) setLoginError(error);
-      return;
-    }
-
     const emailKey = (user.email || "").trim().toLowerCase();
     const displayName = user.displayName || emailKey.split("@")[0] || "Owner";
 
@@ -630,25 +679,97 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     setNewBizEmail(emailKey);
     setIsGoogleBizLinked(true);
     setModalMode("register");
+    setIsRegisterOpen(true);
     setRegistrationError("Google account connected. Complete your business details and set a password below.");
   };
 
-  const handleLinkGoogleForBusinessRegister = async () => {
+  const handlePartnerGoogleLogin = async () => {
+    setLoginError("");
     setRegistrationError("");
     setIsGoogleLoading(true);
-    const { user, error } = await signInWithGoogleAccount();
-    setIsGoogleLoading(false);
-    if (!user) {
-      if (error) setRegistrationError(error);
+    const { user, error, redirected } = await signInWithGoogleAccount({ flow: "partner_login" });
+    if (redirected) {
       return;
     }
+    if (!user) {
+      setIsGoogleLoading(false);
+      if (error) setLoginError(error);
+      return;
+    }
+    await completePartnerGoogleLogin(user);
+  };
+
+  const completePartnerGoogleRegisterLink = (user: FirebaseUser) => {
+    setIsGoogleLoading(false);
     const emailKey = (user.email || "").trim().toLowerCase();
     const displayName = user.displayName || emailKey.split("@")[0] || "";
     if (displayName) setNewBizOwnerName(displayName);
     if (emailKey) setNewBizEmail(emailKey);
     setNewBizPassword("");
     setIsGoogleBizLinked(true);
+    setModalMode("register");
+    setIsRegisterOpen(true);
   };
+
+  const handleLinkGoogleForBusinessRegister = async () => {
+    setRegistrationError("");
+    setIsGoogleLoading(true);
+    const { user, error, redirected } = await signInWithGoogleAccount({ flow: "partner_register" });
+    if (redirected) {
+      return;
+    }
+    if (!user) {
+      setIsGoogleLoading(false);
+      if (error) setRegistrationError(error);
+      return;
+    }
+    completePartnerGoogleRegisterLink(user);
+  };
+
+  useEffect(() => {
+    let active = true;
+    consumeGoogleRedirectResult().then((outcome) => {
+      if (!active || !outcome) return;
+      if (outcome.flow === "customer") {
+        if (outcome.user) {
+          void completeCustomerGoogleAuth(outcome.user);
+        } else if (outcome.error) {
+          setIsGoogleAuthOpen(true);
+          setGoogleAuthError(outcome.error);
+        }
+        return;
+      }
+      if (outcome.flow === "partner_login") {
+        if (outcome.user) {
+          void completePartnerGoogleLogin(outcome.user);
+        } else if (outcome.error) {
+          setModalMode("login");
+          setIsRegisterOpen(true);
+          setLoginError(outcome.error);
+        }
+        return;
+      }
+      if (outcome.flow === "partner_register") {
+        if (outcome.user) {
+          completePartnerGoogleRegisterLink(outcome.user);
+        } else if (outcome.error) {
+          setModalMode("register");
+          setIsRegisterOpen(true);
+          setRegistrationError(outcome.error);
+        }
+        return;
+      }
+      if (outcome.flow === "admin_verify") {
+        if (outcome.user && isVerifiedAdminUser(outcome.user)) {
+          setGoogleUser(outcome.user);
+          setIsAdminReviewOpen(true);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -657,7 +778,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     onNavigateToBooking(searchQuery.trim());
   };
 
-  const handleWaitlistSubmit = (e: FormEvent) => {
+  const handleWaitlistSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setWaitlistError("");
     const cleanEmail = email.trim().toLowerCase();
@@ -668,6 +789,13 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       return;
     }
     setEmail(cleanEmail);
+    await saveContactInquiryToFirestore({
+      senderRole: "user",
+      name: cleanEmail.split("@")[0] || "Waitlist Subscriber",
+      email: cleanEmail,
+      topic: "Waitlist Signup",
+      message: "Early access / waitlist registration from landing page."
+    }).catch(() => false);
     setIsWaitlistSuccess(true);
   };
 
@@ -772,17 +900,6 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(emailStr)) {
       setRegistrationError("Please enter a valid email address.");
-      return;
-    }
-
-    // Check prebuilt emails
-    const prebuiltEmails = [
-      "plumbing@urbandash.io",
-      "electrical@urbandash.io",
-      "cleaning@urbandash.io"
-    ];
-    if (prebuiltEmails.includes(emailStr)) {
-      setRegistrationError("This email address is reserved as a master demo account.");
       return;
     }
 
@@ -987,8 +1104,29 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         return false;
       }
 
-      const hashedPassword = await hashPasswordClient(password);
-      const currentUid = auth.currentUser && !auth.currentUser.isAnonymous ? auth.currentUser.uid : undefined;
+      let resolvedFirebaseUid =
+        auth.currentUser &&
+        !auth.currentUser.isAnonymous &&
+        String(auth.currentUser.email || "").trim().toLowerCase() === emailStr
+          ? auth.currentUser.uid
+          : undefined;
+
+      if (resolvedFirebaseUid) {
+        const linkRes = await linkPasswordCredentialToCurrentUser(password);
+        if (!linkRes.linked && linkRes.error) {
+          setRegistrationError(linkRes.error);
+          setRegisterStep(1);
+          return false;
+        }
+      } else {
+        const regRes = await registerWithFirebaseAccount(emailStr, password);
+        if (!regRes.user) {
+          setRegistrationError(regRes.error || "Could not create your business account. Please try again.");
+          setRegisterStep(1);
+          return false;
+        }
+        resolvedFirebaseUid = regRes.user.uid;
+      }
 
       // Sanitize string content to securely block any client/provider database XSS vector injections
       // Prices are set by the owner upon job completion; ETA is calculated dynamically from client-to-provider distance
@@ -1005,7 +1143,6 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         lng: finalLng,
         featured: true,
         email: emailStr,
-        password: hashedPassword,
         ownerName: sanitizeClientString(owner),
         isOffline: false,
         address: sanitizeClientString(resolvedAddress || resolvedSuburb),
@@ -1020,7 +1157,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         serviceRadiusKm: 25,
         hasBankingDetails: true,
         bookingRestrictionPolicy: "payment_required",
-        ...(currentUid ? { firebaseUid: currentUid } : {})
+        ...(resolvedFirebaseUid ? { firebaseUid: resolvedFirebaseUid } : {})
       };
 
       try {
@@ -1037,9 +1174,17 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
 
       // Persist business provider in Firestore & register on backend to obtain verified session token
       await saveProviderToFirestore(newProvider).catch(() => {});
+      const fbToken =
+        auth.currentUser && !auth.currentUser.isAnonymous
+          ? await auth.currentUser.getIdToken().catch(() => null)
+          : null;
       const regResp = await fetch("/api/auth/register-provider", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "UrbanDash" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "UrbanDash",
+          ...(fbToken ? { Authorization: `Bearer ${fbToken}` } : {})
+        },
         credentials: "include",
         body: JSON.stringify({
           providerId: newProvider.id,
@@ -1056,7 +1201,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
           lng: finalLng,
           serviceRadiusKm: newProvider.serviceRadiusKm,
           password,
-          ...(currentUid ? { firebaseUid: currentUid } : {})
+          ...(resolvedFirebaseUid ? { firebaseUid: resolvedFirebaseUid } : {})
         })
       }).catch(() => null);
 
@@ -1134,196 +1279,31 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       return;
     }
 
-    // Check pre-configured defaults
-    if (emailKey === "plumbing@urbandash.io" && passwordKey === "password") {
-      let p1: BusinessProvider | undefined;
-      try {
-        const saved = localStorage.getItem("service_map_registered_businesses");
-        if (saved) {
-          const list: BusinessProvider[] = JSON.parse(saved);
-          p1 = list.find(b => b.id === "p1");
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      if (!p1) {
-        p1 = {
-          id: "p1",
-          name: "Express Plumbers",
-          category: "plumbing",
-          rating: 4.9,
-          reviewsCount: 142,
-          priceHour: 45,
-          responseTime: "12 min ETA",
-          phone: "+27 82 555 3192",
-          lat: -29.6152,
-          lng: 30.4024,
-          featured: true,
-          email: emailKey,
-          ownerName: "Gary S.",
-          isOffline: false,
-          approvalStatus: "approved",
-          serviceRadiusKm: 25
-        };
-        try {
-          const saved = localStorage.getItem("service_map_registered_businesses");
-          const list = saved ? JSON.parse(saved) : [];
-          list.push(p1);
-          localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
-          window.dispatchEvent(new Event("businesses-updated"));
-        } catch (e) {
-          console.error(e);
-        }
-        saveProviderToFirestore(p1).catch(() => {});
-      }
-      const lResp1 = await fetch("/api/auth/login-provider", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "UrbanDash" },
-        credentials: "include",
-        body: JSON.stringify({ email: emailKey, password: passwordKey, providerId: p1.id })
-      }).catch(() => null);
-      if (lResp1 && lResp1.ok) {
-        const ld = await lResp1.json().catch(() => null);
-        if (ld?.token) setBusinessSessionToken(ld.token);
-      }
-      setIsRegisterOpen(false);
-      onBusinessLoginSuccess(p1);
-      
-      // Clean up passwords from react state memory
-      setLoginPassword("");
-      return;
+    // Check Firebase Auth & server-verified credentials for registered business accounts
+    let firebaseUser: FirebaseUser | null = null;
+    try {
+      const fbSignIn = await signInWithFirebaseAccount(emailKey, passwordKey);
+      firebaseUser = fbSignIn.user;
+    } catch {
+      firebaseUser = null;
     }
 
-    if (emailKey === "electrical@urbandash.io" && passwordKey === "password") {
-      let p3: BusinessProvider | undefined;
-      try {
-        const saved = localStorage.getItem("service_map_registered_businesses");
-        if (saved) {
-          const list: BusinessProvider[] = JSON.parse(saved);
-          p3 = list.find(b => b.id === "p3");
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      if (!p3) {
-        p3 = {
-          id: "p3",
-          name: "Express Electrical Repair",
-          category: "electrical",
-          rating: 4.9,
-          reviewsCount: 110,
-          priceHour: 50,
-          responseTime: "15 min ETA",
-          phone: "+27 71 999 4322",
-          lat: -29.6110,
-          lng: 30.4210,
-          featured: true,
-          email: emailKey,
-          ownerName: "Robert T.",
-          isOffline: false,
-          approvalStatus: "approved",
-          serviceRadiusKm: 25
-        };
-        try {
-          const saved = localStorage.getItem("service_map_registered_businesses");
-          const list = saved ? JSON.parse(saved) : [];
-          list.push(p3);
-          localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
-          window.dispatchEvent(new Event("businesses-updated"));
-        } catch (e) {
-          console.error(e);
-        }
-        saveProviderToFirestore(p3).catch(() => {});
-      }
-      const lResp3 = await fetch("/api/auth/login-provider", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "UrbanDash" },
-        credentials: "include",
-        body: JSON.stringify({ email: emailKey, password: passwordKey, providerId: p3.id })
-      }).catch(() => null);
-      if (lResp3 && lResp3.ok) {
-        const ld = await lResp3.json().catch(() => null);
-        if (ld?.token) setBusinessSessionToken(ld.token);
-      }
-      setIsRegisterOpen(false);
-      onBusinessLoginSuccess(p3);
-      
-      // Clean up passwords from react state memory
-      setLoginPassword("");
-      return;
-    }
-
-    if (emailKey === "cleaning@urbandash.io" && passwordKey === "password") {
-      let p5: BusinessProvider | undefined;
-      try {
-        const saved = localStorage.getItem("service_map_registered_businesses");
-        if (saved) {
-          const list: BusinessProvider[] = JSON.parse(saved);
-          p5 = list.find(b => b.id === "p5");
-        }
-      } catch (e) {
-        console.error(e);
-      }
-
-      if (!p5) {
-        p5 = {
-          id: "p5",
-          name: "Shine Bright Cleaners",
-          category: "cleaning",
-          rating: 4.9,
-          reviewsCount: 204,
-          priceHour: 30,
-          responseTime: "30 min ETA",
-          phone: "+27 81 222 0988",
-          lat: -29.6050,
-          lng: 30.4020,
-          featured: true,
-          email: emailKey,
-          ownerName: "Sarah M.",
-          isOffline: false,
-          approvalStatus: "approved",
-          serviceRadiusKm: 25
-        };
-        try {
-          const saved = localStorage.getItem("service_map_registered_businesses");
-          const list = saved ? JSON.parse(saved) : [];
-          list.push(p5);
-          localStorage.setItem("service_map_registered_businesses", JSON.stringify(list));
-          window.dispatchEvent(new Event("businesses-updated"));
-        } catch (e) {
-          console.error(e);
-        }
-        saveProviderToFirestore(p5).catch(() => {});
-      }
-      const lResp5 = await fetch("/api/auth/login-provider", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "UrbanDash" },
-        credentials: "include",
-        body: JSON.stringify({ email: emailKey, password: passwordKey, providerId: p5.id })
-      }).catch(() => null);
-      if (lResp5 && lResp5.ok) {
-        const ld = await lResp5.json().catch(() => null);
-        if (ld?.token) setBusinessSessionToken(ld.token);
-      }
-      setIsRegisterOpen(false);
-      onBusinessLoginSuccess(p5);
-      
-      // Clean up passwords from react state memory
-      setLoginPassword("");
-      return;
-    }
-
-    // Check server-verified credentials + localStorage/Firestore directory for custom accounts
     let serverAuthToken: string | null = null;
     let serverProviderId: string | null = null;
     try {
+      const fbToken = firebaseUser ? await firebaseUser.getIdToken().catch(() => null) : null;
       const serverResp = await fetch("/api/auth/login-provider", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Requested-With": "UrbanDash" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "UrbanDash",
+          ...(fbToken ? { Authorization: `Bearer ${fbToken}` } : {})
+        },
         credentials: "include",
-        body: JSON.stringify({ email: emailKey, password: passwordKey })
+        body: JSON.stringify({
+          email: emailKey,
+          ...(fbToken ? {} : { password: passwordKey })
+        })
       }).catch(() => null);
       if (serverResp && serverResp.ok) {
         const sd = await serverResp.json().catch(() => null);
@@ -1334,22 +1314,46 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
         }
       }
     } catch {
-      // Fall back cleanly to local check
+      // Continue to Firestore/local verification fallback if Firebase verified the user
+    }
+
+    // Seamlessly upgrade legacy backend-authenticated business accounts into Firebase Auth
+    if (!firebaseUser && serverAuthToken) {
+      const upgraded = await registerWithFirebaseAccount(emailKey, passwordKey).catch(() => ({ user: null }));
+      if (upgraded.user) {
+        firebaseUser = upgraded.user;
+      }
     }
 
     try {
       const saved = localStorage.getItem("service_map_registered_businesses");
       const list: BusinessProvider[] = saved ? JSON.parse(saved) : [];
       let found = list.find(b => String(b.email || "").trim().toLowerCase() === emailKey);
-      if (!found && serverAuthToken) {
-        found = (await findProviderByEmailInFirestore(emailKey)) || undefined;
+      if (!found || firebaseUser || serverAuthToken) {
+        const remote = await findProviderByEmailInFirestore(emailKey).catch(() => null);
+        if (remote) {
+          found = { ...(found || {}), ...remote };
+        }
       }
-      if (found && (serverAuthToken || (await verifyPasswordClient(passwordKey, found.password)))) {
-        if (!found.firebaseUid && auth.currentUser && String(auth.currentUser.email || "").trim().toLowerCase() === emailKey) {
-          found = { ...found, firebaseUid: auth.currentUser.uid };
+      const hasValidAuth = Boolean(
+        firebaseUser ||
+        serverAuthToken ||
+        (found?.password && (await verifyPasswordClient(passwordKey, found.password)))
+      );
+
+      if (found && hasValidAuth) {
+        if (!firebaseUser && found.password) {
+          const upgraded = await registerWithFirebaseAccount(emailKey, passwordKey).catch(() => ({ user: null }));
+          if (upgraded.user) firebaseUser = upgraded.user;
+        }
+        const { password: _removedPw, ...safeFound } = found;
+        found = safeFound;
+
+        if (!found.firebaseUid && firebaseUser?.uid) {
+          found = { ...found, firebaseUid: firebaseUser.uid };
           await saveProviderToFirestore(found).catch(() => false);
         }
-        if (!serverAuthToken && auth.currentUser) {
+        if (!serverAuthToken && (firebaseUser || auth.currentUser)) {
           await establishBusinessSessionFromFirebase(emailKey, serverProviderId || found.id);
         }
         const synced = await verifyWhopSubscriptionApi().catch(() => null);
@@ -3103,19 +3107,21 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                               href={BUSINESS_CHECKOUT_URL}
                               target="_blank"
                               rel="noopener noreferrer"
-                              onClick={(e) => {
+                              onClick={async (e) => {
+                                e.preventDefault();
                                 if (isRegisterSubmitting) {
-                                  e.preventDefault();
                                   return;
                                 }
                                 const check = validateFullRegistrationSync();
                                 if (!check.valid) {
-                                  e.preventDefault();
                                   setRegistrationError(check.message || "Please complete all required fields.");
                                   if (check.step) setRegisterStep(check.step);
                                   return;
                                 }
-                                void completeBusinessRegistration();
+                                const ok = await completeBusinessRegistration();
+                                if (ok) {
+                                  checkoutRedirectLinkRef.current?.click();
+                                }
                               }}
                               className="w-full rounded-2xl bg-black hover:bg-neutral-800 h-12 px-5 text-xs font-extrabold uppercase tracking-widest text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 no-underline cursor-pointer"
                             >
@@ -3395,6 +3401,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       type="button"
                       onClick={async () => {
                         await signOutFirebase();
+                        setCustomerSessionToken(null);
                         localStorage.removeItem("service_map_current_user");
                         setGoogleUser(null);
                       }}

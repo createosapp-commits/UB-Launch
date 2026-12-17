@@ -60,7 +60,6 @@ import {
   validateClientPhone,
   validateClientEmail,
   reportSecurityEvent,
-  hashPasswordClient,
   verifyPasswordClient
 } from "../lib/security";
 import { downloadInvoicePdf } from "../lib/invoicePdf";
@@ -79,6 +78,10 @@ import {
   saveClientLocationToFirestore,
   getProvidersFromFirestore,
   signInWithGoogleAccount,
+  consumeGoogleRedirectResult,
+  signInWithFirebaseAccount,
+  registerWithFirebaseAccount,
+  linkPasswordCredentialToCurrentUser,
   signOutFirebase,
   subscribeToAuthState,
   resetPasswordWithFirebase,
@@ -86,6 +89,9 @@ import {
   saveReviewToFirestore,
   establishCustomerSession,
   getCustomerSessionToken,
+  setCustomerSessionToken,
+  saveClientHiddenBookings,
+  isBusinessSubscriptionActive,
   fetchInvoicesApi,
   fetchInvoiceByIdApi,
   subscribeToCustomerInvoices,
@@ -96,6 +102,7 @@ import {
   createVerifiedBookingApi,
   BookingEligibilityResult
 } from "../firebaseService";
+import { formatZar } from "../lib/currency";
 import {
   loadLocalReviews,
   saveLocalReview,
@@ -136,6 +143,33 @@ import {
 } from "../lib/location";
 
 const GEO_PERMISSION_DENIED_KEY = "urbandash_geo_permission_denied";
+
+function getOrCreateGuestClientId(): string {
+  const key = "service_map_guest_client_id";
+  try {
+    const existing = localStorage.getItem(key);
+    if (existing && /^guest-[a-zA-Z0-9_-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  const bytes = new Uint8Array(12);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const id = `guest-${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+  try {
+    localStorage.setItem(key, id);
+  } catch {
+    // Ignore storage write errors
+  }
+  return id;
+}
 
 // Google Maps API Key Setup (must come from environment configuration)
 const API_KEY =
@@ -421,7 +455,6 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   
   // Real-time provider GPS tracking states
   const [activeTrackingBookingId, setActiveTrackingBookingId] = useState<string | null>(null);
-  const [trackingProgress, setTrackingProgress] = useState<Record<string, number>>({});
   const [autoPanTracking, setAutoPanTracking] = useState<boolean>(false);
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -987,7 +1020,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     return `service_map_deleted_conversations_${rawKey || "guest"}`;
   };
 
-  // Real-time chat messages from Firestore with local merge & persistence
+  // Hydrate cached chat messages from localStorage on mount
   useEffect(() => {
     try {
       const saved = localStorage.getItem("service_map_chat_messages");
@@ -1000,33 +1033,6 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     } catch (e) {
       console.error(e);
     }
-
-    const unsubChat = subscribeToFirestoreChatMessages((remoteMsgs) => {
-      if (remoteMsgs && remoteMsgs.length > 0) {
-        setChatMessages((prevLocal) => {
-          const seenIds = new Set(remoteMsgs.map((m) => m.id));
-          const seenSignatures = new Set(
-            remoteMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
-          );
-          const merged = [
-            ...remoteMsgs,
-            ...prevLocal.filter(
-              (m) =>
-                !seenIds.has(m.id) &&
-                !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
-            )
-          ].sort((a, b) => getChatMsgMs(a) - getChatMsgMs(b));
-          try {
-            localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
-          } catch {
-            // Ignore local cache quota issues
-          }
-          return merged;
-        });
-      }
-    });
-
-    return () => unsubChat();
   }, []);
 
   const handleSendClientMessage = (e: React.FormEvent) => {
@@ -1118,49 +1124,20 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     message: "Initializing..."
   });
 
-  // On mount, verify Firebase Firestore credentials and load active checkout records
+  // Verify Firebase Firestore connection on mount
   useEffect(() => {
-    const syncWithFirebase = async () => {
-      const conn = await testFirestoreConnection();
+    let active = true;
+    testFirestoreConnection().then((conn) => {
+      if (!active) return;
       setDbStatus({
         connected: conn.connected,
         tableExists: conn.connected,
         message: conn.message
       });
-
-      if (conn.connected) {
-        const { data: dbItems } = await getBookingsFromFirestore();
-        if (dbItems && dbItems.length > 0) {
-          setBookings((currentLocalBookings) => {
-            const merged = [...dbItems];
-            currentLocalBookings.forEach((localItem) => {
-              if (!merged.some((remoteItem) => remoteItem.id === localItem.id)) {
-                merged.push(localItem);
-              }
-            });
-            return merged;
-          });
-        }
-      }
-    };
-    syncWithFirebase();
-
-    // Real-time Firestore bookings synchronization (merge with any unsynced local bookings)
-    const unsubBookings = subscribeToFirestoreBookings((remoteBookings) => {
-      if (remoteBookings && remoteBookings.length > 0) {
-        setBookings((currentLocal) => {
-          const merged = [...remoteBookings];
-          currentLocal.forEach((localItem) => {
-            if (!merged.some((r) => r.id === localItem.id)) {
-              merged.push(localItem);
-            }
-          });
-          return merged;
-        });
-      }
     });
-
-    return () => unsubBookings();
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Keep bookings synchronized with localStorage
@@ -1357,6 +1334,95 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
     return null; // Return null by default to force account registration/login
   });
+
+  const guestBookingIdsKey = guestBookingIds.join(",");
+
+  // Scoped real-time Firestore listeners for bookings and chat messages
+  useEffect(() => {
+    const guestClientId =
+      currentUser?.authProvider === "guest" &&
+      typeof currentUser?.uid === "string" &&
+      currentUser.uid.startsWith("guest-")
+        ? currentUser.uid
+        : typeof currentUser?.uid !== "string" && guestBookingIds.length > 0
+          ? getOrCreateGuestClientId()
+          : undefined;
+
+    const bookingScope = {
+      role: "customer" as const,
+      clientId: currentUser?.uid || guestClientId,
+      clientEmail: currentUser?.email,
+      guestBookingIds
+    };
+
+    let active = true;
+    getBookingsFromFirestore(bookingScope)
+      .then(({ data: dbItems }) => {
+        if (!active || !dbItems || dbItems.length === 0) return;
+        setBookings((currentLocalBookings) => {
+          const merged = [...dbItems];
+          currentLocalBookings.forEach((localItem) => {
+            if (!merged.some((remoteItem) => remoteItem.id === localItem.id)) {
+              merged.push(localItem);
+            }
+          });
+          return merged;
+        });
+      })
+      .catch(() => {});
+
+    const unsubBookings = subscribeToFirestoreBookings(bookingScope, (remoteBookings) => {
+      if (remoteBookings && remoteBookings.length > 0) {
+        setBookings((currentLocal) => {
+          const merged = [...remoteBookings];
+          currentLocal.forEach((localItem) => {
+            if (!merged.some((r) => r.id === localItem.id)) {
+              merged.push(localItem);
+            }
+          });
+          return merged;
+        });
+      }
+    });
+
+    const unsubChat = subscribeToFirestoreChatMessages(
+      {
+        role: "customer",
+        clientId: currentUser?.uid || guestClientId,
+        bookingIds: guestBookingIds
+      },
+      (remoteMsgs) => {
+        if (remoteMsgs && remoteMsgs.length > 0) {
+          setChatMessages((prevLocal) => {
+            const seenIds = new Set(remoteMsgs.map((m) => m.id));
+            const seenSignatures = new Set(
+              remoteMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+            );
+            const merged = [
+              ...remoteMsgs,
+              ...prevLocal.filter(
+                (m) =>
+                  !seenIds.has(m.id) &&
+                  !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+              )
+            ].sort((a, b) => getChatMsgMs(a) - getChatMsgMs(b));
+            try {
+              localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
+            } catch {
+              // Ignore local cache quota issues
+            }
+            return merged;
+          });
+        }
+      }
+    );
+
+    return () => {
+      active = false;
+      unsubBookings();
+      unsubChat();
+    };
+  }, [currentUser?.uid, currentUser?.email, currentUser?.authProvider, guestBookingIdsKey]);
 
   // Auth states for Google sign-up (with required password) & Manual Sign-Up / Login
   const [authTabMode, setAuthTabMode] = useState<"register" | "login">("register");
@@ -1605,7 +1671,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
       const fbEmail = (fbUser.email || "").trim().toLowerCase();
       const accounts = getStoredClientAccounts();
-      const localAcc = accounts.find((a) => String(a.email || "").trim().toLowerCase() === fbEmail && Boolean(a.password));
+      const localAcc = accounts.find((a) => String(a.email || "").trim().toLowerCase() === fbEmail && Boolean(a.hasPassword || a.password));
       let hasCompletedSession = false;
       try {
         const curRaw = localStorage.getItem("service_map_current_user");
@@ -1690,6 +1756,18 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
           return merged;
         });
       }
+      if (Array.isArray(existingProfile?.hiddenBookingIds) && existingProfile.hiddenBookingIds.length > 0) {
+        setHiddenBookingIds((prev) => {
+          const merged = Array.from(new Set([...prev, ...existingProfile.hiddenBookingIds!]));
+          try {
+            const hKey = `urbandash_hidden_booking_ids_${String(fbUser.uid || fbEmail || "guest").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+            localStorage.setItem(hKey, JSON.stringify(merged));
+          } catch {
+            // Ignore storage error
+          }
+          return merged;
+        });
+      }
     });
     return () => unsubscribe();
   }, []);
@@ -1718,7 +1796,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
     setDeletedConversations(localMap);
 
-    if (currentUser?.uid) {
+    if (currentUser?.uid && !String(currentUser.uid).startsWith("guest-")) {
       getClientProfile(currentUser.uid)
         .then((prof) => {
           if (cancelled) return;
@@ -1730,6 +1808,17 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
             } catch {
               // Ignore quota errors
             }
+          }
+          if (Array.isArray(prof?.hiddenBookingIds) && prof.hiddenBookingIds.length > 0) {
+            setHiddenBookingIds((prev) => {
+              const merged = Array.from(new Set([...prev, ...prof.hiddenBookingIds!]));
+              try {
+                localStorage.setItem(hiddenBookingsStorageKey, JSON.stringify(merged));
+              } catch {
+                // Ignore quota errors
+              }
+              return merged;
+            });
           }
         })
         .catch(() => {});
@@ -1803,24 +1892,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     };
   }, [selectedProvider?.id, currentUser?.email, currentUser?.uid, customerInvoicesByBookingId, bookings]);
 
-  // Google Sign-Up / Login handler (requires password setup on first Google sign-up)
-  const handleGoogleSignIn = async (triggerBookingAfter: boolean = false) => {
-    setAuthError("");
-    setIsSigningUp(true);
-    const { user, error } = await signInWithGoogleAccount();
-    if (!user) {
-      setIsSigningUp(false);
-      if (error) setAuthError(error);
-      return;
-    }
-
+  const completeGoogleSignInUser = async (user: any, triggerBookingAfter: boolean = false) => {
     try {
       const emailKey = (user.email || "").trim().toLowerCase();
       const accounts = getStoredClientAccounts();
       const localAcc = accounts.find((a) => String(a.email || "").trim().toLowerCase() === emailKey);
       const existingProfile = await getClientProfile(user.uid).catch(() => null);
 
-      const isReturningUser = Boolean((localAcc && localAcc.password) || existingProfile?.hasPassword);
+      const isReturningUser = Boolean((localAcc && (localAcc.hasPassword || localAcc.password)) || existingProfile?.hasPassword);
       if (!isReturningUser) {
         // First-time Google sign-up: pause and require password creation
         setIsSigningUp(false);
@@ -1828,6 +1907,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
         setPendingGooglePassword("");
         setPendingGooglePhone(existingProfile?.phone || (bookingPhone.trim().length > 6 ? bookingPhone.trim() : ""));
         setAuthError("");
+        if (triggerBookingAfter) {
+          setShowBookingAuthModal(true);
+        } else {
+          setActiveTab("profile");
+        }
         return;
       }
 
@@ -1910,6 +1994,47 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
   };
 
+  // Google Sign-Up / Login handler (requires password setup on first Google sign-up)
+  const handleGoogleSignIn = async (triggerBookingAfter: boolean = false) => {
+    setAuthError("");
+    setIsSigningUp(true);
+    const { user, error, redirected } = await signInWithGoogleAccount({
+      flow: triggerBookingAfter ? "booking_auth" : "map_auth",
+      triggerBookingAfter
+    });
+    if (redirected) {
+      return;
+    }
+    if (!user) {
+      setIsSigningUp(false);
+      if (error) setAuthError(error);
+      return;
+    }
+    await completeGoogleSignInUser(user, triggerBookingAfter);
+  };
+
+  useEffect(() => {
+    let active = true;
+    consumeGoogleRedirectResult().then((outcome) => {
+      if (!active || !outcome) return;
+      if (outcome.flow !== "map_auth" && outcome.flow !== "booking_auth") return;
+      const triggerBooking = outcome.flow === "booking_auth" || Boolean(outcome.triggerBookingAfter);
+      if (outcome.user) {
+        void completeGoogleSignInUser(outcome.user, triggerBooking);
+      } else if (outcome.error) {
+        setAuthError(outcome.error);
+        if (triggerBooking) {
+          setShowBookingAuthModal(true);
+        } else {
+          setActiveTab("profile");
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Complete first-time Google Sign-Up after creating a mandatory password
   const handleCompletePendingGoogleSignup = async (e: FormEvent) => {
     e.preventDefault();
@@ -1942,12 +2067,18 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       const cleanPhone = sanitizeClientString(phoneInput).slice(0, 20);
       const cleanAddress = sanitizeClientString(bookingAddress || "").slice(0, 256);
 
-      const passwordHash = await hashPasswordClient(pw);
+      const linkRes = await linkPasswordCredentialToCurrentUser(pw);
+      if (!linkRes.linked) {
+        setIsSigningUp(false);
+        setAuthError(linkRes.error || "Could not link password to your Google account. Please try again.");
+        return;
+      }
+
       const newAccount = {
         uid: user.uid,
         name: displayName,
         email: emailAddr,
-        password: passwordHash,
+        hasPassword: true,
         phone: cleanPhone,
         address: cleanAddress,
         photoURL: user.photoURL || "",
@@ -1982,7 +2113,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
       localStorage.setItem("service_map_current_user", JSON.stringify(googleUserRecord));
       setCurrentUser(googleUserRecord);
-      void establishCustomerSession({
+      await establishCustomerSession({
         email: emailAddr,
         name: displayName,
         clientId: user.uid || emailAddr
@@ -2046,16 +2177,21 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
 
     const accounts = getStoredClientAccounts();
-    if (
-      cleanEmail === "client@urbandash.io" ||
-      accounts.some((a) => String(a.email || "").trim().toLowerCase() === cleanEmail)
-    ) {
+    if (accounts.some((a) => String(a.email || "").trim().toLowerCase() === cleanEmail)) {
       setAuthError("An account with this email already exists. Switch to Log In instead.");
       return;
     }
 
-    const passwordHash = await hashPasswordClient(pw);
+    setIsSigningUp(true);
+    const fbReg = await registerWithFirebaseAccount(cleanEmail, pw);
+    if (!fbReg.user) {
+      setIsSigningUp(false);
+      setAuthError(fbReg.error || "Unable to create customer account.");
+      return;
+    }
+
     const userRecord = {
+      uid: fbReg.user.uid,
       name: cleanName,
       email: cleanEmail,
       phone: cleanPhone,
@@ -2064,18 +2200,26 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     };
 
     try {
-      accounts.push({ ...userRecord, password: passwordHash });
+      accounts.push({ ...userRecord, hasPassword: true });
       localStorage.setItem("service_map_client_accounts", JSON.stringify(accounts));
       localStorage.setItem("service_map_current_user", JSON.stringify(userRecord));
     } catch (err) {
       console.error(err);
     }
 
+    await saveClientProfile(fbReg.user.uid, {
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      address: cleanAddress,
+      hasPassword: true
+    }).catch(() => {});
+
     setCurrentUser(userRecord);
-    void establishCustomerSession({
+    await establishCustomerSession({
       email: cleanEmail,
       name: cleanName,
-      clientId: cleanEmail
+      clientId: fbReg.user.uid
     });
     if (cleanPhone) setBookingPhone(cleanPhone);
     if (cleanAddress) {
@@ -2087,6 +2231,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       });
     }
 
+    setIsSigningUp(false);
     setManualPassword("");
     setAuthError("");
     setRegistrationSuccessAlert(`Welcome to Urban Dash, ${cleanName}`);
@@ -2119,49 +2264,60 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       return;
     }
 
-    let matchedUser: any = null;
-    if (cleanEmail === "client@urbandash.io" && pw === "password") {
-      matchedUser = {
-        name: "Alex Morgan",
-        email: "client@urbandash.io",
-        phone: "+27 82 555 0199",
-        address: "32 Epworth School Rd, Scottsville, PMB",
-        authProvider: "email"
-      };
-    } else {
-      const accounts = getStoredClientAccounts();
-      const found = accounts.find((a) => String(a.email || "").trim().toLowerCase() === cleanEmail);
-      if (!found) {
-        setAuthError("No account found with this email address.");
-        return;
+    setIsSigningUp(true);
+    let fbSignIn = await signInWithFirebaseAccount(cleanEmail, pw);
+    const accounts = getStoredClientAccounts();
+    const found = accounts.find((a) => String(a.email || "").trim().toLowerCase() === cleanEmail);
+
+    if (!fbSignIn.user && found?.password && (fbSignIn.code === "auth/user-not-found" || fbSignIn.code === "auth/invalid-credential")) {
+      const legacyValid = await verifyPasswordClient(pw, found.password);
+      if (legacyValid) {
+        const upgraded = await registerWithFirebaseAccount(cleanEmail, pw);
+        if (upgraded.user) {
+          fbSignIn = { user: upgraded.user };
+        }
       }
-      const passwordMatches = await verifyPasswordClient(pw, found.password);
-      if (!passwordMatches) {
-        setAuthError("Incorrect password. Please check your credentials.");
-        return;
-      }
-      matchedUser = {
-        uid: found.uid,
-        name: found.name,
-        email: found.email,
-        phone: found.phone || "",
-        address: found.address || "",
-        photoURL: found.photoURL || "",
-        authProvider: found.authProvider || "email"
-      };
     }
 
+    if (!fbSignIn.user) {
+      setIsSigningUp(false);
+      setAuthError(fbSignIn.error || "Incorrect email or password.");
+      return;
+    }
+
+    const existingProfile = await getClientProfile(fbSignIn.user.uid).catch(() => null);
+    const matchedUser = {
+      uid: fbSignIn.user.uid,
+      name: existingProfile?.name || found?.name || fbSignIn.user.displayName || cleanEmail.split("@")[0],
+      email: cleanEmail,
+      phone: existingProfile?.phone || found?.phone || "",
+      address: existingProfile?.address || found?.address || "",
+      photoURL: fbSignIn.user.photoURL || found?.photoURL || "",
+      authProvider: found?.authProvider || "email"
+    };
+
     try {
+      const nextAccounts = accounts.filter((a) => String(a.email || "").trim().toLowerCase() !== cleanEmail);
+      nextAccounts.push({ ...matchedUser, hasPassword: true });
+      localStorage.setItem("service_map_client_accounts", JSON.stringify(nextAccounts));
       localStorage.setItem("service_map_current_user", JSON.stringify(matchedUser));
     } catch (err) {
       console.error(err);
     }
 
+    await saveClientProfile(fbSignIn.user.uid, {
+      name: matchedUser.name,
+      email: matchedUser.email,
+      phone: matchedUser.phone,
+      address: matchedUser.address,
+      hasPassword: true
+    }).catch(() => {});
+
     setCurrentUser(matchedUser);
-    void establishCustomerSession({
+    await establishCustomerSession({
       email: matchedUser.email,
       name: matchedUser.name,
-      clientId: matchedUser.uid || matchedUser.email
+      clientId: matchedUser.uid
     });
     if (matchedUser.phone) setBookingPhone(matchedUser.phone);
     if (matchedUser.address) {
@@ -2173,6 +2329,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       });
     }
 
+    setIsSigningUp(false);
     setManualPassword("");
     setAuthError("");
     setRegistrationSuccessAlert(`Signed back in as ${matchedUser.name}`);
@@ -2350,6 +2507,9 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       } catch {
         // Ignore storage quota issues
       }
+      if (currentUser?.uid && !String(currentUser.uid).startsWith("guest-")) {
+        void saveClientHiddenBookings(currentUser.uid, next).catch(() => {});
+      }
       return next;
     });
   };
@@ -2366,6 +2526,9 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
         localStorage.setItem(hiddenBookingsStorageKey, JSON.stringify(next));
       } catch {
         // Ignore storage quota issues
+      }
+      if (currentUser?.uid && !String(currentUser.uid).startsWith("guest-")) {
+        void saveClientHiddenBookings(currentUser.uid, next).catch(() => {});
       }
       return next;
     });
@@ -2529,37 +2692,23 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
   const localizedProviders = useMemo(() => {
     return allProviders
-      .filter((p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected" && p.isApproved !== false && isValidCoordinate(p.lat, p.lng))
+      .filter((p) => isBusinessSubscriptionActive(p) && isValidCoordinate(p.lat, p.lng))
       .map((p) => {
-        const activeBooking = customerBookings.find(
-          (b) => b.providerName === p.name && (b.status === "en_route" || b.status === "in_progress")
-        );
-        let finalLat = p.lat;
-        let finalLng = p.lng;
-
-        if (activeBooking) {
-          const progress = trackingProgress[activeBooking.id] || 0;
-          finalLat = p.lat + progress * (userLocation.lat - p.lat);
-          finalLng = p.lng + progress * (userLocation.lng - p.lng);
-        }
-
         const trustStats = computeProviderTrustStats(p, reviews);
 
         return {
           ...p,
-          lat: finalLat,
-          lng: finalLng,
+          lat: p.lat,
+          lng: p.lng,
           rating: trustStats.averageRating,
           reviewsCount: trustStats.totalCount
         };
       });
-  }, [allProviders, userLocation.lat, userLocation.lng, customerBookings, trackingProgress, reviews]);
+  }, [allProviders, reviews]);
 
   // Compute actual road driving distances & ETAs via Google Routes API when customer or provider location changes
   useEffect(() => {
-    const validProviders = allProviders.filter(
-      (p) => p.approvalStatus !== "pending" && p.approvalStatus !== "rejected" && p.isApproved !== false
-    );
+    const validProviders = allProviders.filter((p) => isBusinessSubscriptionActive(p));
 
     if (!isValidCoordinate(userLocation.lat, userLocation.lng) || validProviders.length === 0) {
       setRouteDistancesByProviderId({});
@@ -2668,33 +2817,6 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     };
   }, [activeTab, customerBookings, allProviders, userLocation.lat, userLocation.lng]);
 
-  // Live GPS tracking progress timer
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTrackingProgress(prev => {
-        const next = { ...prev };
-        let updated = false;
-        bookings.forEach(b => {
-          if (b.status === "en_route") {
-            const currentProgress = prev[b.id] || 0;
-            if (currentProgress < 1.0) {
-              // Increase progress by 0.02 each second (reaches 100% in 50 seconds)
-              next[b.id] = Math.min(currentProgress + 0.02, 1.0);
-              updated = true;
-            }
-          } else if (b.status === "in_progress" || b.status === "completed") {
-            if (prev[b.id] !== 1.0) {
-              next[b.id] = 1.0;
-              updated = true;
-            }
-          }
-        });
-        return updated ? next : prev;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [bookings]);
-
   // Live GPS tracking camera auto-panner
   useEffect(() => {
     if (!autoPanTracking) return;
@@ -2708,7 +2830,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     if (p) {
       centerOnCoord(p.lat, p.lng);
     }
-  }, [trackingProgress, bookings, activeTrackingBookingId, autoPanTracking, localizedProviders]);
+  }, [bookings, activeTrackingBookingId, autoPanTracking, localizedProviders]);
 
   useEffect(() => {
     try {
@@ -3457,15 +3579,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     searchInputRef.current?.focus();
   };
 
-  // Simulated countdown for active bookings
+  // Live display countdown for active en_route bookings (status updates only from provider actions)
   useEffect(() => {
     const timer = setInterval(() => {
       setBookings(prevBookings =>
         prevBookings.map(b => {
           if (b.status === "en_route" && b.etaMinutes && b.etaMinutes > 1) {
             return { ...b, etaMinutes: b.etaMinutes - 1 };
-          } else if (b.status === "en_route" && b.etaMinutes === 1) {
-            return { ...b, status: "in_progress", etaMinutes: undefined };
           }
           return b;
         })
@@ -3638,7 +3758,9 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   };
 
   const handleContinueAsGuest = () => {
+    const guestId = getOrCreateGuestClientId();
     const guestUser = {
+      uid: guestId,
       name: "Guest User",
       email: "guest@urbandash.io",
       phone: bookingPhone || "+27 82 555 0192",
@@ -3654,7 +3776,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     void establishCustomerSession({
       email: guestUser.email,
       name: guestUser.name,
-      clientId: guestUser.email
+      clientId: guestId
     });
     setShowBookingAuthModal(false);
     setTimeout(() => {
@@ -3719,7 +3841,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     }
     const estimatedEta = providerRoute?.available ? providerRoute.durationMinutes : undefined;
 
-    const clientIdentifier = effectiveUser?.uid || effectiveUser?.email || "client-user";
+    const clientIdentifier =
+      effectiveUser?.uid ||
+      (effectiveUser?.authProvider === "guest" ? getOrCreateGuestClientId() : effectiveUser?.email) ||
+      getOrCreateGuestClientId();
     if (!getCustomerSessionToken() && effectiveUser?.email) {
       await establishCustomerSession({
         email: effectiveUser.email,
@@ -3740,9 +3865,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       return;
     }
     const createdAtIso = new Date().toISOString();
+    const bookingRandom = Math.random().toString(36).slice(2, 6);
 
     const newBooking: Booking = {
-      id: `b-${Date.now()}`,
+      id: `b-${Date.now()}-${bookingRandom}`,
       serviceName: selectedService,
       providerName: selectedProvider.name,
       providerPhone: selectedProvider.phone,
@@ -3970,7 +4096,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 onClick={() => {
                   setSelectedCategory(CATEGORIES[0]);
                   setSelectedService("Leaky Sink Repair");
-                  const p = localizedProviders.find(x => x.id === "p1");
+                  const p = localizedProviders.find((x) => x.category === CATEGORIES[0].id && !x.isOffline) || localizedProviders.find((x) => x.category === CATEGORIES[0].id);
                   if (p) setSelectedProvider(p);
                   setActiveTab("explore");
                   centerOnCoord(-29.6152, 30.4024);
@@ -3996,7 +4122,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 onClick={() => {
                   setSelectedCategory(CATEGORIES[0]);
                   setSelectedService("Unclog Drain & Pipes");
-                  const p = localizedProviders.find(x => x.id === "p2");
+                  const p = localizedProviders.find((x) => x.category === CATEGORIES[0].id && !x.isOffline) || localizedProviders.find((x) => x.category === CATEGORIES[0].id);
                   if (p) setSelectedProvider(p);
                   setActiveTab("explore");
                   centerOnCoord(-29.6190, 30.4120);
@@ -4022,7 +4148,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 onClick={() => {
                   setSelectedCategory(CATEGORIES[3]); // handyman
                   setSelectedService("Furniture Assembly");
-                  const p = localizedProviders.find(x => x.id === "p7");
+                  const p = localizedProviders.find((x) => x.category === CATEGORIES[3].id && !x.isOffline) || localizedProviders.find((x) => x.category === CATEGORIES[3].id);
                   if (p) setSelectedProvider(p);
                   setActiveTab("explore");
                   centerOnCoord(-29.6160, 30.3750);
@@ -4063,7 +4189,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 onClick={() => {
                   setSelectedCategory(CATEGORIES[0]);
                   setSelectedService("Water Heater Leak");
-                  const p = localizedProviders.find(x => x.id === "p1");
+                  const p = localizedProviders.find((x) => x.category === CATEGORIES[0].id && !x.isOffline) || localizedProviders.find((x) => x.category === CATEGORIES[0].id);
                   if (p) setSelectedProvider(p);
                   setActiveTab("explore");
                   centerOnCoord(-29.6152, 30.4024);
@@ -4977,7 +5103,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <div className="text-right tabular-nums">
                             {p.priceHour > 0 ? (
                               <>
-                                <span className="text-base font-black text-black">${p.priceHour}</span>/hr
+                                <span className="text-base font-black text-black">R{p.priceHour}</span>/hr
                               </>
                             ) : (
                               <span className="text-xs font-bold text-black/75">Set on completion</span>
@@ -5033,7 +5159,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <div className="text-right tabular-nums">
                           <div className="text-[10px] font-black uppercase text-black/40 tracking-wider">Pricing</div>
                           <div className="text-sm font-black text-black leading-tight mt-0.5">
-                            {selectedProvider.priceHour > 0 ? `$${selectedProvider.priceHour}/hr` : "Set on completion"}
+                            {selectedProvider.priceHour > 0 ? `${formatZar(selectedProvider.priceHour, 0)}/hr` : "Set on completion"}
                           </div>
                         </div>
                       </div>
@@ -5105,7 +5231,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 </div>
                                 <div className="text-right">
                                   <div className="text-sm font-bold text-black tabular-nums">
-                                    {nearest.provider.priceHour > 0 ? `$${nearest.provider.priceHour}/hr` : "Set on completion"}
+                                    {nearest.provider.priceHour > 0 ? `${formatZar(nearest.provider.priceHour, 0)}/hr` : "Set on completion"}
                                   </div>
                                   <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
                                     {nearest.etaLabel || (isCalculatingRoutes ? "Calculating ETA..." : "Driving ETA unavailable")}
@@ -5168,7 +5294,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 </div>
                                 <div className="text-right">
                                   <div className="text-sm font-bold text-black tabular-nums">
-                                    {nearest.provider.priceHour > 0 ? `$${nearest.provider.priceHour}/hr` : "Set on completion"}
+                                    {nearest.provider.priceHour > 0 ? `${formatZar(nearest.provider.priceHour, 0)}/hr` : "Set on completion"}
                                   </div>
                                   <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">
                                     {nearest.etaLabel || (isCalculatingRoutes ? "Calculating ETA..." : "Driving ETA unavailable")}
@@ -5781,7 +5907,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             <div className="flex justify-between items-center text-xs text-black/70">
                               <span>Amount Billed:</span>
                               <span className="font-black text-sm text-black tabular-nums">
-                                ${inv.total.toFixed(2)}
+                                {formatZar(inv.total)}
                               </span>
                             </div>
 
@@ -5796,7 +5922,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                             <p className="text-[11px] text-black/50">
                               {inv.pricingMode === "flat"
-                                ? `${inv.serviceChargeLabel || b.serviceName || "Service Charge"} ($${inv.laborTotal.toFixed(2)})`
+                                ? `${inv.serviceChargeLabel || b.serviceName || "Service Charge"} (${formatZar(inv.laborTotal)})`
                                 : `${inv.hoursWorked} hrs labor`}
                               {inv.items && inv.items.length > 0 ? ` + ${inv.items.length} line item(s)` : ""}
                             </p>
@@ -6310,6 +6436,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <button
                         onClick={async () => {
                           await signOutFirebase();
+                          setCustomerSessionToken(null);
                           localStorage.removeItem("service_map_current_user");
                           setCurrentUser(null);
                           setIsEditingProfile(false);
@@ -6848,7 +6975,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               <span className="text-[10px] text-white/50">#{pendingInv.invoiceNumber}</span>
                             </div>
                             <p className="text-xs font-bold truncate">
-                              {pendingInvoiceBooking.providerName} billed ${pendingInv.total.toFixed(2)}
+                              {pendingInvoiceBooking.providerName} billed {formatZar(pendingInv.total)}
                             </p>
                           </div>
                         </div>
@@ -6985,7 +7112,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               type="number"
                               step="0.01"
                               min="1"
-                              placeholder={`$${chatInv.total.toFixed(2)}`}
+                              placeholder={formatZar(chatInv.total)}
                               value={chatArrangementAmount}
                               onChange={(e) => setChatArrangementAmount(e.target.value)}
                               className="text-[11px] font-semibold bg-white border border-black/10 rounded-xl px-2.5 py-1.5"
@@ -7661,11 +7788,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <p className="text-[11px] text-black/40">
                             {activeInv.pricingMode === "flat"
                               ? activeInv.serviceDescription || "Custom service price set by provider"
-                              : `${activeInv.hoursWorked} hrs @ $${activeInv.hourlyRate.toFixed(2)}/hr`}
+                              : `${activeInv.hoursWorked} hrs @ ${formatZar(activeInv.hourlyRate)}/hr`}
                           </p>
                         </div>
                         <span className="font-bold text-black tabular-nums">
-                          ${activeInv.laborTotal.toFixed(2)}
+                          {formatZar(activeInv.laborTotal)}
                         </span>
                       </div>
 
@@ -7674,10 +7801,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <div>
                             <p className="font-bold text-black">{it.description}</p>
                             <p className="text-[11px] text-black/40">
-                              {it.quantity} × ${it.unitPrice.toFixed(2)}
+                              {it.quantity} × {formatZar(it.unitPrice)}
                             </p>
                           </div>
-                          <span className="font-bold text-black tabular-nums">${it.amount.toFixed(2)}</span>
+                          <span className="font-bold text-black tabular-nums">{formatZar(it.amount)}</span>
                         </div>
                       ))}
                     </div>
@@ -7688,7 +7815,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     <div className="flex justify-between text-black/60">
                       <span>Subtotal:</span>
                       <span className="font-bold text-black tabular-nums">
-                        ${activeInv.subtotal.toFixed(2)}
+                        {formatZar(activeInv.subtotal)}
                       </span>
                     </div>
                     <div className="flex justify-between text-black/60">
@@ -7700,13 +7827,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         :
                       </span>
                       <span className="font-bold text-black tabular-nums">
-                        ${activeInv.tax.toFixed(2)}
+                        {formatZar(activeInv.tax)}
                       </span>
                     </div>
                     <div className="border-t border-black/10 pt-2.5 flex justify-between items-center text-sm">
                       <span className="font-black text-black uppercase tracking-wider">Total Due to Business:</span>
                       <span className="font-black text-2xl text-black tabular-nums">
-                        ${activeInv.total.toFixed(2)}
+                        {formatZar(activeInv.total)}
                       </span>
                     </div>
                   </div>
@@ -7989,7 +8116,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               <p className="text-emerald-700 font-semibold">
                                 Agreed Payment Date: {new Date(activeInv.paymentArrangement.agreedDate).toLocaleDateString()}
                                 {activeInv.paymentArrangement.agreedAmount !== undefined
-                                  ? ` • $${activeInv.paymentArrangement.agreedAmount.toFixed(2)}`
+                                  ? ` • ${formatZar(activeInv.paymentArrangement.agreedAmount)}`
                                   : ""}
                               </p>
                             )}
@@ -7997,7 +8124,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               <p className="text-black/70">
                                 Proposed Date: {new Date(activeInv.paymentArrangement.requestedDate).toLocaleDateString()}
                                 {activeInv.paymentArrangement.requestedAmount !== undefined
-                                  ? ` • $${activeInv.paymentArrangement.requestedAmount.toFixed(2)}`
+                                  ? ` • ${formatZar(activeInv.paymentArrangement.requestedAmount)}`
                                   : ""}
                               </p>
                             )}

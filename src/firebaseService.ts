@@ -10,16 +10,21 @@ import {
   query, 
   orderBy,
   where,
+  limit,
   Unsubscribe 
 } from "firebase/firestore";
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   sendPasswordResetEmail,
+  EmailAuthProvider,
+  linkWithCredential,
   signOut,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   User 
 } from "firebase/auth";
 import { db, auth, handleFirestoreError, OperationType } from "./firebaseClient";
@@ -35,6 +40,7 @@ import {
   CustomerLocationData
 } from "./types";
 import { isValidCoordinate } from "./lib/location";
+import { formatZar } from "./lib/currency";
 
 // --- IN-MEMORY SESSION TOKEN MANAGEMENT (Never stored in localStorage/sessionStorage) ---
 let inMemoryBusinessToken: string | null = null;
@@ -179,30 +185,104 @@ export async function ensureFirebaseAuth(): Promise<User | null> {
   });
 }
 
+function formatFirebaseAuthError(err: any, mode: "login" | "register"): string {
+  const code = String(err?.code || "");
+  if (code === "auth/email-already-in-use") {
+    return "An account with this email already exists. Please sign in instead.";
+  }
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+    return "Incorrect email or password.";
+  }
+  if (code === "auth/weak-password") {
+    return "Password must be at least 6 characters.";
+  }
+  if (code === "auth/invalid-email") {
+    return "Please enter a valid email address.";
+  }
+  if (code === "auth/too-many-requests") {
+    return "Too many attempts. Please wait a moment and try again.";
+  }
+  if (code === "auth/operation-not-allowed") {
+    return "Email/Password sign-in is not yet enabled in Firebase Authentication.";
+  }
+  return err?.message || (mode === "login" ? "Could not sign in with Firebase." : "Could not create account.");
+}
+
 /**
- * Sign in using Firebase Email and Password with anonymous fallback
+ * Sign in using Firebase Email and Password (strict, no anonymous fallback)
  */
-export async function signInWithFirebase(email: string, pass: string): Promise<User | null> {
+export async function signInWithFirebaseAccount(
+  email: string,
+  pass: string
+): Promise<{ user: User | null; error?: string; code?: string }> {
   try {
-    const cred = await signInWithEmailAndPassword(auth, email, pass);
-    return cred.user;
+    const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), pass);
+    return { user: cred.user };
   } catch (err: any) {
-    console.warn("Firebase email sign-in fallback to anonymous:", err?.message);
-    return await ensureFirebaseAuth().catch(() => null);
+    return {
+      user: null,
+      code: err?.code,
+      error: formatFirebaseAuthError(err, "login")
+    };
   }
 }
 
 /**
- * Register user with Firebase Auth with fallback
+ * Register user with Firebase Email and Password (strict, no anonymous fallback)
+ */
+export async function registerWithFirebaseAccount(
+  email: string,
+  pass: string
+): Promise<{ user: User | null; error?: string; code?: string }> {
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), pass);
+    return { user: cred.user };
+  } catch (err: any) {
+    return {
+      user: null,
+      code: err?.code,
+      error: formatFirebaseAuthError(err, "register")
+    };
+  }
+}
+
+/**
+ * Link an Email/Password credential to the currently signed-in Google user
+ */
+export async function linkPasswordCredentialToCurrentUser(
+  password: string
+): Promise<{ linked: boolean; error?: string }> {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    return { linked: false, error: "No authenticated Google session found." };
+  }
+  try {
+    const cred = EmailAuthProvider.credential(user.email, password);
+    await linkWithCredential(user, cred);
+    return { linked: true };
+  } catch (err: any) {
+    const code = String(err?.code || "");
+    if (code === "auth/provider-already-linked") {
+      return { linked: true };
+    }
+    return { linked: false, error: formatFirebaseAuthError(err, "register") };
+  }
+}
+
+/**
+ * Sign in using Firebase Email and Password
+ */
+export async function signInWithFirebase(email: string, pass: string): Promise<User | null> {
+  const res = await signInWithFirebaseAccount(email, pass);
+  return res.user;
+}
+
+/**
+ * Register user with Firebase Auth
  */
 export async function registerWithFirebase(email: string, pass: string): Promise<User | null> {
-  try {
-    const cred = await createUserWithEmailAndPassword(auth, email, pass);
-    return cred.user;
-  } catch (err: any) {
-    console.warn("Firebase email registration fallback:", err?.message);
-    return await ensureFirebaseAuth().catch(() => null);
-  }
+  const res = await registerWithFirebaseAccount(email, pass);
+  return res.user;
 }
 
 /**
@@ -217,33 +297,313 @@ export async function resetPasswordWithFirebase(email: string): Promise<{ sent: 
   }
 }
 
-/**
- * Sign in or sign up with Google using Firebase Auth popup
- */
-export async function signInWithGoogleAccount(): Promise<{ user: User | null; error?: string }> {
+export type GoogleAuthFlow =
+  | "customer"
+  | "partner_login"
+  | "partner_register"
+  | "map_auth"
+  | "booking_auth"
+  | "admin_verify"
+  | "payment_success";
+
+export interface GoogleAuthResult {
+  user: User | null;
+  error?: string;
+  code?: string;
+  redirected?: boolean;
+}
+
+export interface GoogleRedirectOutcome extends GoogleAuthResult {
+  flow?: GoogleAuthFlow;
+  triggerBookingAfter?: boolean;
+}
+
+const GOOGLE_REDIRECT_CTX_KEY = "urbandash_google_redirect_ctx_v1";
+const GOOGLE_REDIRECT_CTX_TTL_MS = 10 * 60 * 1000;
+
+interface StoredGoogleRedirectContext {
+  flow: GoogleAuthFlow;
+  triggerBookingAfter?: boolean;
+  createdAt: number;
+}
+
+function saveGoogleRedirectContext(ctx: { flow: GoogleAuthFlow; triggerBookingAfter?: boolean }): void {
+  if (typeof window === "undefined") return;
   try {
+    const payload: StoredGoogleRedirectContext = {
+      flow: ctx.flow,
+      triggerBookingAfter: ctx.triggerBookingAfter,
+      createdAt: Date.now()
+    };
+    sessionStorage.setItem(GOOGLE_REDIRECT_CTX_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function peekGoogleRedirectContext(): StoredGoogleRedirectContext | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(GOOGLE_REDIRECT_CTX_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredGoogleRedirectContext>;
+    if (!parsed?.flow || typeof parsed.createdAt !== "number") {
+      sessionStorage.removeItem(GOOGLE_REDIRECT_CTX_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.createdAt > GOOGLE_REDIRECT_CTX_TTL_MS) {
+      sessionStorage.removeItem(GOOGLE_REDIRECT_CTX_KEY);
+      return null;
+    }
+    return {
+      flow: parsed.flow,
+      triggerBookingAfter: Boolean(parsed.triggerBookingAfter),
+      createdAt: parsed.createdAt
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearGoogleRedirectContext(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(GOOGLE_REDIRECT_CTX_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+function isFramedWindow(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function isSameOriginAuthDomain(): boolean {
+  if (typeof window === "undefined") return false;
+  const host = String(window.location.hostname || "").toLowerCase();
+  const configuredDomain = String((auth as any)?.config?.authDomain || "").toLowerCase();
+  return Boolean(host && configuredDomain && host === configuredDomain);
+}
+
+function shouldPreferRedirectOnMobileOrSafari(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  // Never navigate an iframe to accounts.google.com (Google blocks framing with X-Frame-Options: DENY)
+  if (isFramedWindow()) return false;
+  // Redirect flow should only be proactively chosen when /__/auth/* is first-party same-origin
+  // so Safari/iOS ITP third-party storage partitioning cannot drop the pending redirect state.
+  if (!isSameOriginAuthDomain()) return false;
+
+  const ua = String(navigator.userAgent || "");
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && (navigator.maxTouchPoints || 0) > 1);
+  const isInAppBrowser = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|Snapchat|TikTok/i.test(ua);
+  const isAndroidWebView = /; wv\)/i.test(ua);
+  return isIOS || isInAppBrowser || isAndroidWebView;
+}
+
+function formatGoogleSignInError(err: any): { error: string; code: string } {
+  const code = String(err?.code || "");
+  if (code === "auth/popup-closed-by-user") {
+    return {
+      code,
+      error: "Google sign-in window was closed before completing. Please try again and keep the window open until sign-in finishes."
+    };
+  }
+  if (code === "auth/cancelled-popup-request") {
+    return {
+      code,
+      error: "Google sign-in was interrupted by another sign-in attempt. Please try again."
+    };
+  }
+  if (code === "auth/popup-blocked") {
+    return {
+      code,
+      error: "Pop-up was blocked by your browser. Please allow pop-ups for this site and try again."
+    };
+  }
+  if (code === "auth/unauthorized-domain") {
+    const host = typeof window !== "undefined" ? window.location.hostname : "this domain";
+    return {
+      code,
+      error: `This domain (${host}) is not yet authorized in Firebase Authentication.`
+    };
+  }
+  if (code === "auth/network-request-failed") {
+    return {
+      code,
+      error: "Could not reach Google authentication. Check your connection or allow third-party auth scripts and try again."
+    };
+  }
+  if (code === "auth/web-storage-unsupported") {
+    return {
+      code,
+      error: "Browser cookies or storage are blocked. Please enable site storage and try again."
+    };
+  }
+  if (code === "auth/account-exists-with-different-credential") {
+    return {
+      code,
+      error: "An account with this email already exists using Email & Password. Please sign in with your password instead."
+    };
+  }
+  if (code === "auth/operation-not-allowed") {
+    return {
+      code,
+      error: "Google sign-in is not enabled in Firebase Authentication settings."
+    };
+  }
+  return {
+    code,
+    error: err?.message || "Google sign-in failed. Please try again."
+  };
+}
+
+let memoizedRedirectOutcomePromise: Promise<GoogleRedirectOutcome | null> | null = null;
+
+/**
+ * Checks once per page load whether the current page returned from a Firebase signInWithRedirect flow.
+ * Multiple components can safely call this concurrently on mount.
+ */
+export function consumeGoogleRedirectResult(): Promise<GoogleRedirectOutcome | null> {
+  if (typeof window === "undefined") {
+    return Promise.resolve(null);
+  }
+  if (memoizedRedirectOutcomePromise) {
+    return memoizedRedirectOutcomePromise;
+  }
+
+  memoizedRedirectOutcomePromise = (async () => {
+    const savedCtx = peekGoogleRedirectContext();
+    try {
+      if (typeof (auth as any).authStateReady === "function") {
+        await (auth as any).authStateReady().catch(() => {});
+      }
+      const result = await getRedirectResult(auth);
+      if (result?.user) {
+        clearGoogleRedirectContext();
+        return {
+          user: result.user,
+          flow: savedCtx?.flow,
+          triggerBookingAfter: savedCtx?.triggerBookingAfter
+        };
+      }
+      if (savedCtx) {
+        clearGoogleRedirectContext();
+      }
+      return null;
+    } catch (err: any) {
+      console.warn("Google redirect sign-in warning:", err?.code, err?.message || err);
+      const formatted = formatGoogleSignInError(err);
+      if (savedCtx) {
+        clearGoogleRedirectContext();
+      }
+      return {
+        user: null,
+        error: formatted.error,
+        code: formatted.code,
+        flow: savedCtx?.flow,
+        triggerBookingAfter: savedCtx?.triggerBookingAfter
+      };
+    }
+  })();
+
+  return memoizedRedirectOutcomePromise;
+}
+
+let inFlightGoogleSignInPromise: Promise<GoogleAuthResult> | null = null;
+
+/**
+ * Sign in or sign up with Google using Firebase Auth popup on desktop and same-origin
+ * redirect on iOS/mobile WebViews or when popups are blocked by the browser.
+ */
+export async function signInWithGoogleAccount(options?: {
+  flow?: GoogleAuthFlow;
+  triggerBookingAfter?: boolean;
+  forceRedirect?: boolean;
+}): Promise<GoogleAuthResult> {
+  if (inFlightGoogleSignInPromise) {
+    return inFlightGoogleSignInPromise;
+  }
+
+  inFlightGoogleSignInPromise = (async (): Promise<GoogleAuthResult> => {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    const result = await signInWithPopup(auth, provider);
-    return { user: result.user };
-  } catch (err: any) {
-    console.warn("Google sign-in warning:", err);
-    const code = err?.code || "";
-    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-      return { user: null, error: "Google sign-in was cancelled before completion." };
+
+    const startRedirect = async (): Promise<GoogleAuthResult> => {
+      if (options?.flow) {
+        saveGoogleRedirectContext({
+          flow: options.flow,
+          triggerBookingAfter: options.triggerBookingAfter
+        });
+      }
+      await signInWithRedirect(auth, provider);
+      return { user: null, redirected: true };
+    };
+
+    if (options?.forceRedirect && !isFramedWindow()) {
+      try {
+        return await startRedirect();
+      } catch (err: any) {
+        clearGoogleRedirectContext();
+        console.warn("Google redirect initiation warning:", err?.code, err?.message || err);
+        const formatted = formatGoogleSignInError(err);
+        return { user: null, error: formatted.error, code: formatted.code };
+      }
     }
-    if (code === "auth/popup-blocked") {
-      return { user: null, error: "Pop-up was blocked by your browser. Please allow pop-ups and try again." };
+
+    if (shouldPreferRedirectOnMobileOrSafari()) {
+      try {
+        return await startRedirect();
+      } catch (err: any) {
+        clearGoogleRedirectContext();
+        console.warn("Mobile/Safari Google redirect warning:", err?.code, err?.message || err);
+        const formatted = formatGoogleSignInError(err);
+        return { user: null, error: formatted.error, code: formatted.code };
+      }
     }
-    if (code === "auth/unauthorized-domain") {
-      return { user: null, error: "This app domain is not yet authorized in Firebase Authentication." };
+
+    try {
+      const result = await signInWithPopup(auth, provider);
+      return { user: result.user };
+    } catch (err: any) {
+      const code = String(err?.code || "");
+      console.warn("Google sign-in warning:", code, err?.message || err);
+
+      // Automatic redirect fallback when browser blocks popups or popup mode is unsupported (outside iframes)
+      if (
+        !isFramedWindow() &&
+        isSameOriginAuthDomain() &&
+        (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment")
+      ) {
+        try {
+          return await startRedirect();
+        } catch (redirectErr: any) {
+          clearGoogleRedirectContext();
+          const formattedRedirect = formatGoogleSignInError(redirectErr);
+          return { user: null, error: formattedRedirect.error, code: formattedRedirect.code };
+        }
+      }
+
+      const formatted = formatGoogleSignInError(err);
+      return { user: null, error: formatted.error, code: formatted.code };
     }
-    return { user: null, error: err?.message || "Google sign-in failed. Please try again." };
+  })();
+
+  try {
+    return await inFlightGoogleSignInPromise;
+  } finally {
+    inFlightGoogleSignInPromise = null;
   }
 }
 
 /**
- * Legacy wrapper for Google popup sign-in
+ * Legacy wrapper for Google sign-in
  */
 export async function signInWithGoogle(): Promise<User | null> {
   const { user } = await signInWithGoogleAccount();
@@ -347,10 +707,48 @@ export async function saveProviderToFirestore(provider: BusinessProvider): Promi
         jobReminders: provider.notificationPrefs.jobReminders !== false
       };
     }
+    if (provider.deletedChatCutoffs && typeof provider.deletedChatCutoffs === "object") {
+      const cleanCutoffs: Record<string, number> = {};
+      for (const [k, v] of Object.entries(provider.deletedChatCutoffs).slice(0, 200)) {
+        const cleanKey = String(k || "").trim().slice(0, 128);
+        if (cleanKey && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+          cleanCutoffs[cleanKey] = v;
+        }
+      }
+      payload.deletedChatCutoffs = cleanCutoffs;
+    }
     await setDoc(ref, payload, { merge: true });
     return true;
   } catch (error) {
     console.warn("Error saving provider to Firestore:", error);
+    return false;
+  }
+}
+
+/**
+ * Persists a business provider's deleted chat cutoffs to /providers/{providerId}
+ */
+export async function saveProviderDeletedChatCutoffs(
+  providerId: string | undefined,
+  deletedChatCutoffs: Record<string, number>
+): Promise<boolean> {
+  const safeId = String(providerId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  if (!safeId) return false;
+  const user = await ensureFirebaseAuth().catch(() => null);
+  if (!user || user.isAnonymous) return false;
+  const cleanCutoffs: Record<string, number> = {};
+  for (const [k, v] of Object.entries(deletedChatCutoffs || {}).slice(0, 200)) {
+    const cleanKey = String(k || "").trim().slice(0, 128);
+    if (cleanKey && typeof v === "number" && Number.isFinite(v) && v >= 0) {
+      cleanCutoffs[cleanKey] = v;
+    }
+  }
+  try {
+    await updateDoc(doc(db, "providers", safeId), {
+      deletedChatCutoffs: cleanCutoffs
+    });
+    return true;
+  } catch {
     return false;
   }
 }
@@ -575,6 +973,49 @@ export async function updateProviderApprovalInFirestore(
 }
 
 /**
+ * Updates a business provider's pending subscription cancellation request (Admin review workflow)
+ */
+export async function updateCancellationRequestDecisionInFirestore(
+  providerId: string,
+  decision: "approved" | "declined"
+): Promise<{ ok: boolean; error?: string; timestamp?: string; adminEmail?: string }> {
+  const safeId = providerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+  if (!safeId) return { ok: false, error: "Invalid provider ID." };
+
+  const currentUser = auth.currentUser;
+  if (!isVerifiedAdminUser(currentUser)) {
+    return {
+      ok: false,
+      error: "Unauthorized: only verified administrator urbandashapp@gmail.com can review cancellation requests."
+    };
+  }
+
+  const nowIso = new Date().toISOString();
+  try {
+    const payload: Record<string, any> = {
+      cancellationRequestStatus: decision,
+      updatedAt: nowIso
+    };
+    if (decision === "approved") {
+      payload.cancellationRequested = true;
+      payload.cancelAtPeriodEnd = true;
+      payload.subscriptionStatus = "cancelled";
+      payload.paymentStatus = "cancelled";
+      payload.subscriptionEndDate = nowIso;
+    } else {
+      payload.cancellationRequested = false;
+    }
+    await setDoc(doc(db, "providers", safeId), payload, { merge: true });
+    return { ok: true, timestamp: nowIso, adminEmail: ADMIN_EMAIL_ADDR };
+  } catch (error: any) {
+    return {
+      ok: false,
+      error: error?.message || "Could not update cancellation request in Firestore."
+    };
+  }
+}
+
+/**
  * Deletes a business provider document from Firestore
  */
 export async function deleteProviderFromFirestore(providerId: string): Promise<boolean> {
@@ -676,6 +1117,9 @@ export async function getProvidersFromFirestore(): Promise<BusinessProvider[]> {
           typeof data.profileImageUrl === "string" && data.profileImageUrl ? data.profileImageUrl : undefined,
         notificationPrefs: data.notificationPrefs && typeof data.notificationPrefs === "object"
           ? data.notificationPrefs
+          : undefined,
+        deletedChatCutoffs: data.deletedChatCutoffs && typeof data.deletedChatCutoffs === "object"
+          ? data.deletedChatCutoffs
           : undefined
       };
     });
@@ -722,6 +1166,7 @@ export async function saveClientProfile(
     postalCode?: string;
     updatedAt?: string;
     deletedConversations?: Record<string, number>;
+    hiddenBookingIds?: string[];
   }
 ): Promise<boolean> {
   const cleanClientId = String(clientId || "").trim();
@@ -763,6 +1208,15 @@ export async function saveClientProfile(
     if (profile.deletedConversations && typeof profile.deletedConversations === "object") {
       payload.deletedConversations = profile.deletedConversations;
     }
+    if (Array.isArray(profile.hiddenBookingIds)) {
+      payload.hiddenBookingIds = Array.from(
+        new Set(
+          profile.hiddenBookingIds
+            .map((id) => String(id || "").trim().slice(0, 128))
+            .filter(Boolean)
+        )
+      ).slice(0, 500);
+    }
     await setDoc(ref, payload, { merge: true });
     return true;
   } catch (error) {
@@ -803,7 +1257,8 @@ export async function saveClientLocationToFirestore(
     postalCode: location.postalCode,
     updatedAt: location.updatedAt || new Date().toISOString(),
     ...(existing?.hasPassword !== undefined ? { hasPassword: existing.hasPassword } : {}),
-    ...(existing?.deletedConversations ? { deletedConversations: existing.deletedConversations } : {})
+    ...(existing?.deletedConversations ? { deletedConversations: existing.deletedConversations } : {}),
+    ...(existing?.hiddenBookingIds ? { hiddenBookingIds: existing.hiddenBookingIds } : {})
   });
 }
 
@@ -831,7 +1286,37 @@ export async function saveClientDeletedConversations(
     phone: existing?.phone ?? profileFallback?.phone ?? "",
     address: existing?.address ?? profileFallback?.address ?? "",
     ...(existing?.hasPassword !== undefined ? { hasPassword: existing.hasPassword } : {}),
+    ...(existing?.hiddenBookingIds ? { hiddenBookingIds: existing.hiddenBookingIds } : {}),
     deletedConversations
+  });
+}
+
+/**
+ * Persists a customer's hidden booking history IDs to /clients/{clientId}
+ */
+export async function saveClientHiddenBookings(
+  clientId: string | undefined,
+  hiddenBookingIds: string[],
+  profileFallback?: { name?: string; email?: string; phone?: string; address?: string }
+): Promise<boolean> {
+  const cleanClientId = String(clientId || "").trim();
+  if (!cleanClientId) return false;
+  const user = await ensureFirebaseAuth().catch(() => null);
+  if (!isClientDocAccessibleByUser(user, cleanClientId)) return false;
+
+  const existing = await getClientProfile(cleanClientId).catch(() => null);
+  const name = existing?.name || profileFallback?.name || user?.displayName || "Urban Dash User";
+  const email = existing?.email || profileFallback?.email || user?.email || "";
+  if (!email) return false;
+
+  return saveClientProfile(cleanClientId, {
+    name,
+    email,
+    phone: existing?.phone ?? profileFallback?.phone ?? "",
+    address: existing?.address ?? profileFallback?.address ?? "",
+    ...(existing?.hasPassword !== undefined ? { hasPassword: existing.hasPassword } : {}),
+    ...(existing?.deletedConversations ? { deletedConversations: existing.deletedConversations } : {}),
+    hiddenBookingIds
   });
 }
 
@@ -852,6 +1337,7 @@ export async function getClientProfile(clientId: string): Promise<{
   postalCode?: string;
   updatedAt?: string;
   deletedConversations?: Record<string, number>;
+  hiddenBookingIds?: string[];
 } | null> {
   const cleanClientId = String(clientId || "").trim();
   const activeUser = await ensureFirebaseAuth().catch(() => null);
@@ -877,6 +1363,7 @@ export async function getClientProfile(clientId: string): Promise<{
         postalCode?: string;
         updatedAt?: string;
         deletedConversations?: Record<string, number>;
+        hiddenBookingIds?: string[];
       };
     }
     return null;
@@ -922,17 +1409,67 @@ export function parseFirestoreBooking(id: string, data: any): Booking {
   };
 }
 
+export interface BookingsQueryScope {
+  role?: "admin" | "customer" | "business";
+  clientId?: string;
+  clientEmail?: string;
+  providerId?: string;
+  guestBookingIds?: string[];
+}
+
 /**
- * Fetch all bookings from Firestore: /bookings
+ * Fetch bookings from Firestore scoped to the signed-in caller or specific guest booking IDs
  */
-export async function getBookingsFromFirestore(): Promise<{ data: Booking[]; error: any }> {
-  await ensureFirebaseAuth().catch(() => {});
+export async function getBookingsFromFirestore(
+  scope?: BookingsQueryScope
+): Promise<{ data: Booking[]; error: any }> {
+  const fbUser = await ensureFirebaseAuth().catch(() => null);
   const path = "bookings";
   try {
     const colRef = collection(db, "bookings");
-    const snapshot = await getDocs(colRef);
-    const bookings: Booking[] = snapshot.docs.map(d => parseFirestoreBooking(d.id, d.data()));
-    return { data: bookings, error: null };
+    const byId = new Map<string, Booking>();
+
+    if (scope?.role === "admin" || isVerifiedAdminUser(fbUser)) {
+      const snapshot = await getDocs(query(colRef, limit(250)));
+      snapshot.docs.forEach((d) => byId.set(d.id, parseFirestoreBooking(d.id, d.data())));
+      return { data: Array.from(byId.values()), error: null };
+    }
+
+    if (scope?.providerId && fbUser && !fbUser.isAnonymous) {
+      const snap = await getDocs(query(colRef, where("providerId", "==", scope.providerId), limit(150)));
+      snap.docs.forEach((d) => byId.set(d.id, parseFirestoreBooking(d.id, d.data())));
+      return { data: Array.from(byId.values()), error: null };
+    }
+
+    if (fbUser && !fbUser.isAnonymous) {
+      const queries: Promise<any>[] = [
+        getDocs(query(colRef, where("clientId", "==", fbUser.uid), limit(150)))
+      ];
+      const fbEmail = String(fbUser.email || scope?.clientEmail || "").trim().toLowerCase();
+      if (fbUser.emailVerified && fbEmail) {
+        queries.push(getDocs(query(colRef, where("clientEmail", "==", fbEmail), limit(150))));
+      }
+      const results = await Promise.allSettled(queries);
+      for (const res of results) {
+        if (res.status === "fulfilled") {
+          res.value.docs.forEach((d: any) => byId.set(d.id, parseFirestoreBooking(d.id, d.data())));
+        }
+      }
+    }
+
+    const guestIds = Array.isArray(scope?.guestBookingIds) ? scope!.guestBookingIds.slice(0, 40) : [];
+    if (guestIds.length > 0) {
+      const docSnaps = await Promise.allSettled(
+        guestIds.map((bid) => getDoc(doc(db, "bookings", sanitizeClientDocId(bid))))
+      );
+      for (const res of docSnaps) {
+        if (res.status === "fulfilled" && res.value.exists()) {
+          byId.set(res.value.id, parseFirestoreBooking(res.value.id, res.value.data()));
+        }
+      }
+    }
+
+    return { data: Array.from(byId.values()), error: null };
   } catch (error) {
     console.warn("Firestore fetch bookings warning:", error);
     try {
@@ -945,24 +1482,101 @@ export async function getBookingsFromFirestore(): Promise<{ data: Booking[]; err
 }
 
 /**
- * Real-time listener for bookings
+ * Real-time listener for bookings scoped to the current actor or known guest booking IDs
  */
 export function subscribeToFirestoreBookings(
-  onUpdate: (bookings: Booking[]) => void
+  scopeOrCallback: BookingsQueryScope | ((bookings: Booking[]) => void),
+  maybeCallback?: (bookings: Booking[]) => void
 ): Unsubscribe {
-  ensureFirebaseAuth().catch(() => {});
-  const colRef = collection(db, "bookings");
-  return onSnapshot(
-    colRef,
-    (snapshot) => {
-      const items = snapshot.docs.map(d => parseFirestoreBooking(d.id, d.data()));
-      onUpdate(items);
-    },
-    (error) => {
-      console.warn("Firestore bookings subscription error:", error);
-      handleFirestoreError(error, OperationType.GET, "bookings");
+  const scope: BookingsQueryScope = typeof scopeOrCallback === "function" ? {} : scopeOrCallback || {};
+  const onUpdate = typeof scopeOrCallback === "function" ? scopeOrCallback : maybeCallback;
+  if (!onUpdate) return () => {};
+
+  const unsubs: Unsubscribe[] = [];
+  let cancelled = false;
+  const bucketBySource = new Map<string, Booking[]>();
+
+  const emitCombined = () => {
+    const deduped = new Map<string, Booking>();
+    for (const list of bucketBySource.values()) {
+      for (const item of list) {
+        deduped.set(item.id, item);
+      }
     }
-  );
+    onUpdate(Array.from(deduped.values()));
+  };
+
+  ensureFirebaseAuth()
+    .catch(() => null)
+    .then((fbUser) => {
+      if (cancelled) return;
+      const colRef = collection(db, "bookings");
+
+      const attachQuery = (sourceKey: string, qRef: any) => {
+        const unsub = onSnapshot(
+          qRef,
+          (snapshot: any) => {
+            const items = snapshot.docs.map((d: any) => parseFirestoreBooking(d.id, d.data()));
+            bucketBySource.set(sourceKey, items);
+            emitCombined();
+          },
+          (error: any) => {
+            console.warn(`Firestore bookings subscription (${sourceKey}) notice:`, error?.message || error);
+          }
+        );
+        unsubs.push(unsub);
+      };
+
+      if (scope.role === "admin" || isVerifiedAdminUser(fbUser)) {
+        attachQuery("admin", query(colRef, limit(250)));
+        return;
+      }
+
+      if (scope.providerId && fbUser && !fbUser.isAnonymous) {
+        attachQuery("provider", query(colRef, where("providerId", "==", scope.providerId), limit(150)));
+        return;
+      }
+
+      if (fbUser && !fbUser.isAnonymous) {
+        attachQuery("client-uid", query(colRef, where("clientId", "==", fbUser.uid), limit(150)));
+        const fbEmail = String(fbUser.email || scope.clientEmail || "").trim().toLowerCase();
+        if (fbUser.emailVerified && fbEmail) {
+          attachQuery("client-email", query(colRef, where("clientEmail", "==", fbEmail), limit(150)));
+        }
+      }
+
+      const guestIds = Array.isArray(scope.guestBookingIds) ? scope.guestBookingIds.slice(0, 30) : [];
+      guestIds.forEach((rawId) => {
+        const cleanBid = sanitizeClientDocId(rawId);
+        if (!cleanBid) return;
+        const unsub = onSnapshot(
+          doc(db, "bookings", cleanBid),
+          (snap) => {
+            if (snap.exists()) {
+              bucketBySource.set(`doc-${cleanBid}`, [parseFirestoreBooking(snap.id, snap.data())]);
+            } else {
+              bucketBySource.delete(`doc-${cleanBid}`);
+            }
+            emitCombined();
+          },
+          (error) => {
+            console.warn(`Firestore booking doc (${cleanBid}) subscription notice:`, error?.message || error);
+          }
+        );
+        unsubs.push(unsub);
+      });
+    });
+
+  return () => {
+    cancelled = true;
+    unsubs.forEach((u) => {
+      try {
+        u();
+      } catch {
+        // Ignore cleanup errors
+      }
+    });
+  };
 }
 
 /**
@@ -2217,7 +2831,7 @@ export async function createInvoiceApi(payload: {
   const subtotal = Number((laborTotal + itemsTotal).toFixed(2));
 
   if (subtotal <= 0) {
-    return { success: false, error: "Total invoice amount must be greater than $0.00." };
+    return { success: false, error: `Total invoice amount must be greater than ${formatZar(0)}.` };
   }
 
   const taxRate = payload.taxRate !== undefined ? Math.min(35, Math.max(0, Number(payload.taxRate) || 0)) : 0;
@@ -2304,7 +2918,7 @@ export async function createInvoiceApi(payload: {
         actorName,
         actorRole: "business" as const,
         timestamp: nowIso,
-        note: `Issued invoice #${invoiceNumber} ($${total.toFixed(2)}, due ${dueDate}).`
+        note: `Issued invoice #${invoiceNumber} (${formatZar(total)}, due ${dueDate}).`
       }
     ]
   }) as BookingInvoice;
@@ -2340,9 +2954,13 @@ export async function createInvoiceApi(payload: {
   await syncInvoiceMirrorToBookingClient(bookingId, invoiceDoc);
   await saveChatMessageToFirestore({
     bookingId,
-    text: `Invoice #${invoiceNumber} has been issued for $${total.toFixed(2)} (Due: ${dueDate}). Pay directly using EFT Ref: ${paymentReference}, then click "I've made the payment" to upload proof.`,
+    text: `Invoice #${invoiceNumber} has been issued for ${formatZar(total)} (Due: ${dueDate}). Pay directly using EFT Ref: ${paymentReference}, then click "I've made the payment" to upload proof.`,
     senderName: invoiceDoc.providerName || actorName,
     senderType: "provider",
+    senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : providerId,
+    providerId,
+    providerName: invoiceDoc.providerName,
+    clientId: invoiceDoc.clientId || undefined,
     timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     messageType: "invoice",
     invoiceId
@@ -2438,6 +3056,10 @@ export async function updateOrVoidInvoiceApi(
       text: `Invoice #${existingInv.invoiceNumber} has been cancelled/voided by ${existingInv.providerName}. Reason: ${voidReason}`,
       senderName: String(existingInv.providerName || "Business"),
       senderType: "provider",
+      senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.providerId || undefined,
+      providerId: existingInv.providerId || undefined,
+      providerName: existingInv.providerName || undefined,
+      clientId: existingInv.clientId || undefined,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       messageType: "invoice",
       invoiceId: cleanId
@@ -2477,7 +3099,7 @@ export async function updateOrVoidInvoiceApi(
   const itemsTotal = cleanItems.reduce((acc, it) => acc + it.amount, 0);
   const subtotal = Number((laborTotal + itemsTotal).toFixed(2));
   if (subtotal <= 0) {
-    return { success: false, error: "Invoice total must remain greater than $0.00." };
+    return { success: false, error: `Invoice total must remain greater than ${formatZar(0)}.` };
   }
   const taxRate =
     payload.taxRate !== undefined
@@ -2516,7 +3138,7 @@ export async function updateOrVoidInvoiceApi(
     actorName,
     actorRole: "business",
     timestamp: nowIso,
-    note: `Updated invoice details (Total $${total.toFixed(2)}, Due ${nextDueDate || "N/A"}).`
+    note: `Updated invoice details (Total ${formatZar(total)}, Due ${nextDueDate || "N/A"}).`
   });
 
   const nextStatus: BookingInvoice["status"] =
@@ -2662,9 +3284,13 @@ export async function submitInvoiceProofApi(
   await syncInvoiceMirrorToBookingClient(String(existingInv.bookingId || ""), updated);
   await saveChatMessageToFirestore({
     bookingId: String(existingInv.bookingId || ""),
-    text: `Proof of Payment Submitted for Invoice #${existingInv.invoiceNumber} ($${Number(existingInv.total || 0).toFixed(2)}) — File: ${fileName}${message ? `. Note: "${message}"` : ""}. Awaiting business verification.`,
+    text: `Proof of Payment Submitted for Invoice #${existingInv.invoiceNumber} (${formatZar(existingInv.total)}) — File: ${fileName}${message ? `. Note: "${message}"` : ""}. Awaiting business verification.`,
     senderName: actorName,
     senderType: "client",
+    senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.clientId || undefined,
+    providerId: existingInv.providerId || undefined,
+    providerName: existingInv.providerName || undefined,
+    clientId: existingInv.clientId || undefined,
     timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     messageType: "payment_proof",
     invoiceId: cleanId
@@ -2720,7 +3346,7 @@ export async function verifyInvoicePaymentApi(
   if (decision === "received") {
     nextStatus = "paid";
     verificationStatus = "received";
-    chatMsg = `Payment Verified & Received for Invoice #${existingInv.invoiceNumber} ($${Number(existingInv.total || 0).toFixed(2)}). Thank you!${note ? ` Note: ${note}` : ""}`;
+    chatMsg = `Payment Verified & Received for Invoice #${existingInv.invoiceNumber} (${formatZar(existingInv.total)}). Thank you!${note ? ` Note: ${note}` : ""}`;
   } else if (decision === "not_received") {
     nextStatus = isInvoiceOverdueClient({ ...existingInv, status: "unpaid" }) ? "overdue" : "unpaid";
     verificationStatus = "not_received";
@@ -2789,6 +3415,10 @@ export async function verifyInvoicePaymentApi(
     text: chatMsg,
     senderName: String(existingInv.providerName || verifierName),
     senderType: "provider",
+    senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.providerId || undefined,
+    providerId: existingInv.providerId || undefined,
+    providerName: existingInv.providerName || undefined,
+    clientId: existingInv.clientId || undefined,
     timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     messageType: "payment_verification",
     invoiceId: cleanId
@@ -2849,7 +3479,7 @@ export async function submitPaymentArrangementApi(
       actorName,
       actorRole: "customer",
       timestamp: nowIso,
-      note: `Requested arrangement for ${requestedDate} ($${requestedAmount.toFixed(2)})${requestedNotes ? ` — ${requestedNotes}` : ""}`
+      note: `Requested arrangement for ${requestedDate} (${formatZar(requestedAmount)})${requestedNotes ? ` — ${requestedNotes}` : ""}`
     });
 
     const arrangement = {
@@ -2889,9 +3519,13 @@ export async function submitPaymentArrangementApi(
     await syncInvoiceMirrorToBookingClient(String(existingInv.bookingId || ""), updated);
     await saveChatMessageToFirestore({
       bookingId: String(existingInv.bookingId || ""),
-      text: `Payment Arrangement Request for Invoice #${existingInv.invoiceNumber} ($${Number(existingInv.total || 0).toFixed(2)}): Proposed paying $${requestedAmount.toFixed(2)} by ${requestedDate}.${requestedNotes ? ` Note: ${requestedNotes}` : ""}`,
+      text: `Payment Arrangement Request for Invoice #${existingInv.invoiceNumber} (${formatZar(existingInv.total)}): Proposed paying ${formatZar(requestedAmount)} by ${requestedDate}.${requestedNotes ? ` Note: ${requestedNotes}` : ""}`,
       senderName: actorName,
       senderType: "client",
+      senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.clientId || undefined,
+      providerId: existingInv.providerId || undefined,
+      providerName: existingInv.providerName || undefined,
+      clientId: existingInv.clientId || undefined,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       messageType: "arrangement_request",
       invoiceId: cleanId,
@@ -2946,7 +3580,7 @@ export async function submitPaymentArrangementApi(
       actorName,
       actorRole: "business",
       timestamp: nowIso,
-      note: `Approved arrangement: $${agreedAmount.toFixed(2)} by ${agreedDate}. Continued booking: ${allowContinuedBookings ? "Allowed" : "Restricted"}.${terms ? ` Terms: ${terms}` : ""}`
+      note: `Approved arrangement: ${formatZar(agreedAmount)} by ${agreedDate}. Continued booking: ${allowContinuedBookings ? "Allowed" : "Restricted"}.${terms ? ` Terms: ${terms}` : ""}`
     });
 
     const arrangement = {
@@ -2979,9 +3613,13 @@ export async function submitPaymentArrangementApi(
     await syncInvoiceMirrorToBookingClient(String(existingInv.bookingId || ""), updated);
     await saveChatMessageToFirestore({
       bookingId: String(existingInv.bookingId || ""),
-      text: `Payment Arrangement Approved for Invoice #${existingInv.invoiceNumber}: Agreed $${agreedAmount.toFixed(2)} by ${agreedDate}.${terms ? ` Terms: ${terms}` : ""}`,
+      text: `Payment Arrangement Approved for Invoice #${existingInv.invoiceNumber}: Agreed ${formatZar(agreedAmount)} by ${agreedDate}.${terms ? ` Terms: ${terms}` : ""}`,
       senderName: String(existingInv.providerName || actorName),
       senderType: "provider",
+      senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.providerId || undefined,
+      providerId: existingInv.providerId || undefined,
+      providerName: existingInv.providerName || undefined,
+      clientId: existingInv.clientId || undefined,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       messageType: "arrangement_decision",
       invoiceId: cleanId,
@@ -3040,6 +3678,10 @@ export async function submitPaymentArrangementApi(
     text: `Payment Arrangement Declined for Invoice #${existingInv.invoiceNumber}.${terms ? ` Message: ${terms}` : ""}`,
     senderName: String(existingInv.providerName || actorName),
     senderType: "provider",
+    senderId: fbUser && !fbUser.isAnonymous ? fbUser.uid : existingInv.providerId || undefined,
+    providerId: existingInv.providerId || undefined,
+    providerName: existingInv.providerName || undefined,
+    clientId: existingInv.clientId || undefined,
     timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     messageType: "arrangement_decision",
     invoiceId: cleanId,
@@ -3298,60 +3940,139 @@ export async function saveChatMessageToFirestore(msg: {
   }
 }
 
-/**
- * Subscribes to chat messages in Firestore
- */
-export function subscribeToFirestoreChatMessages(
-  onUpdate: (messages: ChatMessage[]) => void
-): Unsubscribe {
-  ensureFirebaseAuth().catch(() => {});
-  const colRef = collection(db, "chat_messages");
-  return onSnapshot(
-    colRef,
-    (snapshot) => {
-      const items: ChatMessage[] = snapshot.docs.map(d => {
-        const data = d.data();
-        return {
-          id: d.id,
-          bookingId: data.bookingId,
-          sender: data.senderType === "client" ? "client" : "provider",
-          senderName: data.senderName || undefined,
-          senderId: data.senderId || undefined,
-          providerId: data.providerId || undefined,
-          providerName: data.providerName || undefined,
-          clientId: data.clientId || undefined,
-          createdAt: data.createdAt || undefined,
-          text: data.text,
-          timestamp: data.timestamp,
-          messageType: data.messageType || undefined,
-          invoiceId: data.invoiceId || undefined,
-          arrangementData: data.arrangementData || undefined
-        };
-      });
-      onUpdate(items);
-    },
-    (error) => {
-      console.warn("Firestore chat subscription notice:", error);
-      handleFirestoreError(error, OperationType.GET, "chat_messages");
-    }
-  );
+export interface ChatMessagesQueryScope {
+  role?: "admin" | "customer" | "business";
+  clientId?: string;
+  providerId?: string;
+  bookingIds?: string[];
 }
 
-const DEMO_ACTIVE_PROVIDER_IDS = new Set(["p1", "p3", "p5"]);
+/**
+ * Subscribes to chat messages in Firestore scoped to the signed-in actor or booking IDs
+ */
+export function subscribeToFirestoreChatMessages(
+  scopeOrCallback: ChatMessagesQueryScope | ((messages: ChatMessage[]) => void),
+  maybeCallback?: (messages: ChatMessage[]) => void
+): Unsubscribe {
+  const scope: ChatMessagesQueryScope =
+    typeof scopeOrCallback === "function" ? {} : scopeOrCallback || {};
+  const onUpdate = typeof scopeOrCallback === "function" ? scopeOrCallback : maybeCallback;
+  if (!onUpdate) return () => {};
+
+  const unsubs: Unsubscribe[] = [];
+  let cancelled = false;
+  const bucketBySource = new Map<string, ChatMessage[]>();
+
+  const mapSnapshotDocs = (snapshot: any): ChatMessage[] =>
+    snapshot.docs.map((d: any) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        bookingId: data.bookingId,
+        sender: data.senderType === "client" ? "client" : "provider",
+        senderName: data.senderName || undefined,
+        senderId: data.senderId || undefined,
+        providerId: data.providerId || undefined,
+        providerName: data.providerName || undefined,
+        clientId: data.clientId || undefined,
+        createdAt: data.createdAt || undefined,
+        text: data.text,
+        timestamp: data.timestamp,
+        messageType: data.messageType || undefined,
+        invoiceId: data.invoiceId || undefined,
+        arrangementData: data.arrangementData || undefined
+      };
+    });
+
+  const emitCombined = () => {
+    const deduped = new Map<string, ChatMessage>();
+    for (const list of bucketBySource.values()) {
+      for (const item of list) {
+        deduped.set(item.id, item);
+      }
+    }
+    onUpdate(Array.from(deduped.values()));
+  };
+
+  ensureFirebaseAuth()
+    .catch(() => null)
+    .then((fbUser) => {
+      if (cancelled) return;
+      const colRef = collection(db, "chat_messages");
+
+      const attachQuery = (sourceKey: string, qRef: any) => {
+        const unsub = onSnapshot(
+          qRef,
+          (snapshot: any) => {
+            bucketBySource.set(sourceKey, mapSnapshotDocs(snapshot));
+            emitCombined();
+          },
+          (error: any) => {
+            console.warn(`Firestore chat subscription (${sourceKey}) notice:`, error?.message || error);
+          }
+        );
+        unsubs.push(unsub);
+      };
+
+      if (scope.role === "admin" || isVerifiedAdminUser(fbUser)) {
+        attachQuery("admin", query(colRef, limit(300)));
+        return;
+      }
+
+      if (scope.providerId && fbUser && !fbUser.isAnonymous) {
+        attachQuery("provider", query(colRef, where("providerId", "==", scope.providerId), limit(300)));
+        return;
+      }
+
+      if (fbUser && !fbUser.isAnonymous) {
+        attachQuery("client-uid", query(colRef, where("clientId", "==", fbUser.uid), limit(300)));
+      } else if (scope.clientId && /^guest-[a-zA-Z0-9_-]{8,64}$/.test(scope.clientId)) {
+        attachQuery("guest-client", query(colRef, where("clientId", "==", scope.clientId), limit(200)));
+      }
+    });
+
+  return () => {
+    cancelled = true;
+    unsubs.forEach((u) => {
+      try {
+        u();
+      } catch {
+        // Ignore cleanup errors
+      }
+    });
+  };
+}
 
 /**
- * Returns true if the business provider has been manually approved by the administrator
- * (or belongs to legacy demo providers).
+ * Returns true if the business provider is approved and does not have an expired, failed,
+ * or past-grace-period cancelled subscription.
  */
 export function isBusinessSubscriptionActive(provider?: BusinessProvider | null): boolean {
   if (!provider) return false;
-  if (DEMO_ACTIVE_PROVIDER_IDS.has(provider.id)) return true;
 
-  if (provider.approvalStatus === "approved" || provider.isApproved === true) {
-    return true;
+  const isApproved = provider.approvalStatus === "approved" || provider.isApproved === true;
+  if (!isApproved) return false;
+
+  if (
+    provider.subscriptionStatus === "failed" ||
+    provider.subscriptionStatus === "inactive" ||
+    provider.paymentStatus === "failed"
+  ) {
+    return false;
   }
 
-  return false;
+  if (
+    provider.subscriptionStatus === "cancelled" ||
+    provider.paymentStatus === "cancelled" ||
+    provider.cancelAtPeriodEnd === true
+  ) {
+    const endIso = provider.subscriptionEndDate || provider.nextBillingDate;
+    if (!endIso) return false;
+    const endMs = Date.parse(endIso);
+    return Number.isFinite(endMs) && endMs > Date.now();
+  }
+
+  return true;
 }
 
 /**

@@ -1,13 +1,28 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    function isStorageProviderOwnerOrAdmin(providerId) {
+      return request.auth != null && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'urbandashapp@gmail.com') ||
+        (
+          firestore.exists(/databases/ai-studio-c1f0c277-8a36-4831-a3fa-8c2d78543007/documents/providers/$(providerId)) && (
+            firestore.get(/databases/ai-studio-c1f0c277-8a36-4831-a3fa-8c2d78543007/documents/providers/$(providerId)).data.firebaseUid == request.auth.uid ||
+            (
+              request.auth.token.email_verified == true &&
+              firestore.get(/databases/ai-studio-c1f0c277-8a36-4831-a3fa-8c2d78543007/documents/providers/$(providerId)).data.email == request.auth.token.email
+            )
+          )
+        )
+      );
+    }
+
     match /provider-logos/{providerId}/{fileName} {
       allow read: if true;
-      allow write: if request.auth != null
+      allow write: if isStorageProviderOwnerOrAdmin(providerId)
         && request.resource != null
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType in ['image/png', 'image/jpeg', 'image/jpg'];
-      allow delete: if request.auth != null;
+      allow delete: if isStorageProviderOwnerOrAdmin(providerId);
     }
 
     match /{allPaths=**} {

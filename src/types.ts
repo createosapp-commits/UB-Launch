@@ -88,6 +88,7 @@ export interface BusinessProvider {
     invoicePayments?: boolean;
     jobReminders?: boolean;
   };
+  deletedChatCutoffs?: Record<string, number>;
 }
 
 export interface CustomerLocationData {

@@ -142,6 +142,8 @@ function isAllowedCorsOrigin(origin: string, req: MapsServerRequest): boolean {
 
     const hostname = parsed.hostname.toLowerCase();
     if (
+      hostname === "urbandash.app" ||
+      hostname === "www.urbandash.app" ||
       hostname === "localhost" ||
       hostname === "127.0.0.1" ||
       hostname.endsWith(".vercel.app") ||

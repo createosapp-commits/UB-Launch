@@ -12,7 +12,9 @@ import PaymentSuccessPage from "./components/PaymentSuccessPage";
 import { BusinessProvider } from "./types";
 import {
   isBusinessSubscriptionActive,
-  submitProviderAccessRequestInFirestore
+  submitProviderAccessRequestInFirestore,
+  setBusinessSessionToken,
+  signOutFirebase
 } from "./firebaseService";
 
 const SESSION_STORAGE_KEY = "urbandash_app_session_v1";
@@ -178,6 +180,8 @@ export default function App() {
   };
 
   const handleBusinessLogout = () => {
+    void signOutFirebase();
+    setBusinessSessionToken(null);
     setActiveBusiness(null);
     setAccessGateMessage("");
     setCurrentPage("landing");

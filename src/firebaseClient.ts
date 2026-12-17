@@ -4,7 +4,28 @@ import { initializeFirestore, getFirestore, doc, getDocFromServer } from 'fireba
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+function resolveAuthDomain(configuredAuthDomain?: string): string | undefined {
+  if (typeof window === "undefined") {
+    return configuredAuthDomain;
+  }
+  const host = String(window.location.hostname || "").toLowerCase();
+  if (host === "www.urbandash.app" || host === "urbandash.app") {
+    return host;
+  }
+  // In preview/local origins, apex urbandash.app responds with a Vercel 308 redirect
+  // to www.urbandash.app, which breaks gapi.iframes origin checks on /__/auth/iframe.
+  if (configuredAuthDomain === "urbandash.app") {
+    return "www.urbandash.app";
+  }
+  return configuredAuthDomain;
+}
+
+const resolvedFirebaseConfig = {
+  ...firebaseConfig,
+  authDomain: resolveAuthDomain((firebaseConfig as any).authDomain)
+};
+
+const app = getApps().length > 0 ? getApp() : initializeApp(resolvedFirebaseConfig);
 
 // CRITICAL: Initialize Firestore passing the specific databaseId from config.
 // Force long-polling so WebChannel streams do not stall in sandboxed iframes/proxies.

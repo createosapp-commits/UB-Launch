@@ -45,9 +45,9 @@ service cloud.firestore {
     function isValidClient(data) {
       return data.keys().hasAll(['name', 'email', 'phone', 'address'])
         && data.keys().hasOnly([
-          'name', 'email', 'phone', 'address', 'hasPassword',
+        'name', 'email', 'phone', 'address', 'hasPassword',
           'lat', 'lng', 'placeId', 'suburb', 'city', 'postalCode', 'updatedAt',
-          'deletedConversations'
+          'deletedConversations', 'hiddenBookingIds'
         ])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && data.email is string && data.email.size() > 0 && data.email.size() <= 128
@@ -61,7 +61,15 @@ service cloud.firestore {
         && (!('city' in data) || (data.city is string && data.city.size() <= 120))
         && (!('postalCode' in data) || (data.postalCode is string && data.postalCode.size() <= 20))
         && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 60))
-        && (!('deletedConversations' in data) || (data.deletedConversations is map && data.deletedConversations.size() <= 100));
+        && (!('deletedConversations' in data) || (data.deletedConversations is map && data.deletedConversations.size() <= 100))
+        && (!('hiddenBookingIds' in data) || (data.hiddenBookingIds is list && data.hiddenBookingIds.size() <= 500));
+    }
+
+    function isProviderSelfOrVerifiedEmail(data) {
+      return isSignedIn() && (
+        ('firebaseUid' in data && data.firebaseUid is string && data.firebaseUid == request.auth.uid) ||
+        (isVerifiedEmail() && 'email' in data && data.email is string && data.email == request.auth.token.email)
+      );
     }
 
     // 2. Business Providers Rules (publicly browseable directory; password fields strictly rejected;
@@ -69,42 +77,56 @@ service cloud.firestore {
     match /providers/{providerId} {
       allow get, list: if true;
       allow create: if isValidId(providerId)
-        && isValidProvider(incoming())
-        && (isAdmin() || (isUnprivilegedInitialSubscription(incoming()) && isUnprivilegedInitialApproval(incoming())));
-      allow update: if isValidId(providerId)
+        && isSignedIn()
         && isValidProvider(incoming())
         && (
           isAdmin()
-          || !incoming().diff(existing()).affectedKeys().hasAny([
-            'approvalStatus', 'isApproved', 'approvedAt', 'approvedBy', 'rejectedAt', 'rejectedBy',
-            'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
-            'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
-            'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt',
-            'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail',
-            'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
-            'cancellationRequestedByEmail', 'cancellationRequestStatus'
-          ])
           || (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'approvalStatus', 'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail', 'updatedAt'
-            ])
-            && incoming().approvalStatus == 'pending_review'
-            && (!('approvalStatus' in existing()) || existing().approvalStatus != 'approved')
-            && (!('isApproved' in existing()) || existing().isApproved == false)
-          )
-          || (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
-              'cancellationRequestedByEmail', 'cancellationRequestStatus', 'updatedAt'
-            ])
-            && incoming().cancellationRequested == true
-            && incoming().cancellationRequestStatus == 'pending'
-            && incoming().cancellationReason is string
-            && incoming().cancellationReason.size() >= 5
-            && incoming().cancellationReason.size() <= 1000
+            (!('firebaseUid' in incoming()) || incoming().firebaseUid == request.auth.uid)
+            && isUnprivilegedInitialSubscription(incoming())
+            && isUnprivilegedInitialApproval(incoming())
           )
         );
-      allow delete: if isAdmin() || (isVerifiedEmail() && resource.data.email == request.auth.token.email);
+      allow update: if isValidId(providerId)
+        && isSignedIn()
+        && isValidProvider(incoming())
+        && (
+          isAdmin()
+          || (
+            isProviderSelfOrVerifiedEmail(existing())
+            && (
+              !incoming().diff(existing()).affectedKeys().hasAny([
+                'approvalStatus', 'isApproved', 'approvedAt', 'approvedBy', 'rejectedAt', 'rejectedBy',
+                'subscriptionStatus', 'paymentStatus', 'whopPaymentId', 'whopMembershipId',
+                'planId', 'planName', 'planAmount', 'monthlyPrice', 'subscriptionCurrency',
+                'nextBillingDate', 'subscriptionEndDate', 'cancelAtPeriodEnd', 'paidAt', 'updatedAt',
+                'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail',
+                'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
+                'cancellationRequestedByEmail', 'cancellationRequestStatus'
+              ])
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'approvalStatus', 'accessRequestedAt', 'accessRequestedByUid', 'accessRequestedEmail', 'updatedAt'
+                ])
+                && incoming().approvalStatus == 'pending_review'
+                && (!('approvalStatus' in existing()) || existing().approvalStatus != 'approved')
+                && (!('isApproved' in existing()) || existing().isApproved == false)
+              )
+              || (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
+                  'cancellationRequestedByEmail', 'cancellationRequestStatus', 'updatedAt'
+                ])
+                && incoming().cancellationRequested == true
+                && incoming().cancellationRequestStatus == 'pending'
+                && incoming().cancellationReason is string
+                && incoming().cancellationReason.size() >= 5
+                && incoming().cancellationReason.size() <= 1000
+              )
+            )
+          )
+        );
+      allow delete: if isAdmin() || isProviderSelfOrVerifiedEmail(resource.data);
     }
 
     function isUnprivilegedInitialApproval(data) {
@@ -141,7 +163,7 @@ service cloud.firestore {
           'cancellationRequested', 'cancellationReason', 'cancellationRequestedAt',
           'cancellationRequestedByEmail', 'cancellationRequestStatus',
           'paidAt', 'updatedAt', 'firebaseUid', 'hasBankingDetails', 'bookingRestrictionPolicy',
-          'logoUrl', 'profileImageUrl', 'notificationPrefs'
+          'logoUrl', 'profileImageUrl', 'notificationPrefs', 'deletedChatCutoffs'
         ])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 120
         && data.category is string && data.category.size() > 0 && data.category.size() <= 60
@@ -197,20 +219,56 @@ service cloud.firestore {
         && (!('bookingRestrictionPolicy' in data) || (data.bookingRestrictionPolicy in ['payment_required', 'arrangement_allowed', 'no_restrictions']))
         && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 350000))
         && (!('profileImageUrl' in data) || (data.profileImageUrl is string && data.profileImageUrl.size() <= 350000))
-        && (!('notificationPrefs' in data) || (data.notificationPrefs is map && data.notificationPrefs.size() <= 12));
+        && (!('notificationPrefs' in data) || (data.notificationPrefs is map && data.notificationPrefs.size() <= 12))
+        && (!('deletedChatCutoffs' in data) || (data.deletedChatCutoffs is map && data.deletedChatCutoffs.size() <= 200));
     }
 
-    // 3. Service Bookings Rules (supports guest + signed-in bookings; server-time enforced start-job lock)
+    function isGuestBookingClientId(id) {
+      return id is string && id.matches('^guest-[a-zA-Z0-9_-]{8,64}$');
+    }
+
+    function isBookingActor(data) {
+      return isAdmin() || (
+        isSignedIn() && (
+          ('clientId' in data && data.clientId == request.auth.uid) ||
+          (isVerifiedEmail() && 'clientEmail' in data && data.clientEmail == request.auth.token.email) ||
+          ('providerId' in data && isProviderDocOwner(data.providerId))
+        )
+      );
+    }
+
+    // 3. Service Bookings Rules (scoped to booking participants & providers; server-time enforced start-job lock)
     match /bookings/{bookingId} {
-      allow get, list: if true;
+      allow get: if isValidId(bookingId) && (
+        isBookingActor(existing()) ||
+        ('clientId' in existing() && isGuestBookingClientId(existing().clientId))
+      );
+      allow list: if isBookingActor(existing());
       allow create: if isValidId(bookingId)
         && isValidBooking(incoming())
         && incoming().status == 'pending'
-        && canStartBookingNow(incoming());
+        && canStartBookingNow(incoming())
+        && (
+          isAdmin()
+          || (isSignedIn() && incoming().clientId == request.auth.uid)
+          || isGuestBookingClientId(incoming().clientId)
+        );
       allow update: if isValidId(bookingId)
         && isValidBooking(incoming())
         && canStartBookingNow(incoming())
-        && canStartBookingFromExisting(existing(), incoming());
+        && canStartBookingFromExisting(existing(), incoming())
+        && (
+          isBookingActor(existing())
+          || (
+            'clientId' in existing()
+            && isGuestBookingClientId(existing().clientId)
+            && incoming().clientId == existing().clientId
+            && incoming().providerId == existing().providerId
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'clientNotifiedOfCompletion', 'reviewSubmitted', 'reviewRating'
+            ])
+          )
+        );
       allow delete: if isAdmin();
     }
 
@@ -261,10 +319,45 @@ service cloud.firestore {
         && (!('providerLng' in data) || (data.providerLng is number && data.providerLng >= -180 && data.providerLng <= 180));
     }
 
-    // 4. Chat Messages Security Block
+    function isChatMessageParticipant(data) {
+      return isAdmin() || (
+        isSignedIn() && (
+          ('clientId' in data && data.clientId == request.auth.uid) ||
+          ('senderId' in data && data.senderId == request.auth.uid) ||
+          ('providerId' in data && isProviderDocOwner(data.providerId)) ||
+          (
+            'bookingId' in data &&
+            exists(/databases/$(database)/documents/bookings/$(data.bookingId)) &&
+            isBookingActor(get(/databases/$(database)/documents/bookings/$(data.bookingId)).data)
+          )
+        )
+      );
+    }
+
+    // 4. Chat Messages Security Block (scoped to participants & providers)
     match /chat_messages/{messageId} {
-      allow get, list: if true;
-      allow create: if isValidId(messageId) && isValidMessage(incoming());
+      allow get: if isValidId(messageId) && (
+        isChatMessageParticipant(existing()) ||
+        ('clientId' in existing() && isGuestBookingClientId(existing().clientId))
+      );
+      allow list: if isChatMessageParticipant(existing()) ||
+        ('clientId' in existing() && isGuestBookingClientId(existing().clientId));
+      allow create: if isValidId(messageId) && isValidMessage(incoming()) && (
+        isAdmin()
+        || (
+          isSignedIn() && (
+            ('senderId' in incoming() && incoming().senderId == request.auth.uid) ||
+            ('clientId' in incoming() && incoming().clientId == request.auth.uid) ||
+            ('providerId' in incoming() && isProviderDocOwner(incoming().providerId))
+          )
+        )
+        || (
+          incoming().senderType == 'client' &&
+          'clientId' in incoming() &&
+          isGuestBookingClientId(incoming().clientId) &&
+          exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+        )
+      );
       allow update, delete: if false;
     }
 
@@ -292,7 +385,16 @@ service cloud.firestore {
     // 5. Provider Star Ratings & Customer Reviews
     match /reviews/{reviewId} {
       allow get, list: if true;
-      allow create: if isValidId(reviewId) && isValidReview(incoming());
+      allow create: if isValidId(reviewId)
+        && isSignedIn()
+        && isValidReview(incoming())
+        && (
+          isAdmin()
+          || (
+            incoming().clientId == request.auth.uid
+            && (!('bookingId' in incoming()) || exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)))
+          )
+        );
       allow update, delete: if false;
     }
 
