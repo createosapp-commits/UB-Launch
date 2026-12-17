@@ -281,16 +281,45 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     return () => window.clearInterval(timer);
   }, []);
 
+  const formatTime24To12 = (hhmm: string): string => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+    if (!m) return hhmm;
+    const h24 = Number(m[1]);
+    const mins = Number(m[2]);
+    if (!Number.isFinite(h24) || !Number.isFinite(mins) || h24 < 0 || h24 > 23 || mins < 0 || mins > 59) {
+      return hhmm;
+    }
+    const period = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${String(h12).padStart(2, "0")}:${String(mins).padStart(2, "0")} ${period}`;
+  };
+
+  const getNextUpcomingTime24 = (nowMs: number = Date.now()): string | null => {
+    const d = new Date(nowMs);
+    const curMins = d.getHours() * 60 + d.getMinutes();
+    const rounded = Math.ceil((curMins + 30) / 15) * 15;
+    if (rounded >= 24 * 60) return null;
+    const h = Math.floor(rounded / 60);
+    const m = rounded % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  };
+
+  const getCurrentTime24 = (nowMs: number = currentNowMs): string => {
+    const d = new Date(nowMs);
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+
   const isBookingSlotPast = (dateOpt: string, timeOpt: string, nowMs: number = currentNowMs): boolean => {
+    if (!timeOpt || !timeOpt.trim()) return true;
     const built = buildScheduledAt(dateOpt, timeOpt);
     if (!built.scheduledAtMs) return false;
     return built.scheduledAtMs <= nowMs;
   };
 
-  const todayAllSlotsPast = useMemo(
-    () => BOOKING_TIME_SLOTS.every((slot) => isBookingSlotPast(upcomingBookingDates[0], slot, currentNowMs)),
-    [upcomingBookingDates, currentNowMs]
-  );
+  const todayEnded = useMemo(() => {
+    const d = new Date(currentNowMs);
+    return d.getHours() === 23 && d.getMinutes() >= 55;
+  }, [currentNowMs]);
 
   // Booking Form State
   const [bookingDate, setBookingDate] = useState(() => {
@@ -309,19 +338,33 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     });
     return firstToday || BOOKING_TIME_SLOTS[0];
   });
+  const [useCustomBookingTime, setUseCustomBookingTime] = useState(false);
+  const [customBookingTime24, setCustomBookingTime24] = useState(() => getNextUpcomingTime24(Date.now()) || "09:00");
 
-  // Keep selected booking date/time valid as real time moves forward
+  // Keep selected preset booking date/time valid as real time moves forward
   useEffect(() => {
-    if (bookingDate === upcomingBookingDates[0] && todayAllSlotsPast) {
+    if (bookingDate === upcomingBookingDates[0] && todayEnded) {
       setBookingDate(upcomingBookingDates[1]);
-      setBookingTime(BOOKING_TIME_SLOTS[0]);
+      if (!useCustomBookingTime) setBookingTime(BOOKING_TIME_SLOTS[0]);
       return;
     }
-    if (isBookingSlotPast(bookingDate, bookingTime, currentNowMs)) {
+    if (!useCustomBookingTime && isBookingSlotPast(bookingDate, bookingTime, currentNowMs)) {
       const nextSlot = BOOKING_TIME_SLOTS.find((slot) => !isBookingSlotPast(bookingDate, slot, currentNowMs));
-      if (nextSlot) setBookingTime(nextSlot);
+      if (nextSlot) {
+        setBookingTime(nextSlot);
+      } else if (bookingDate === upcomingBookingDates[0]) {
+        const nextCustom = getNextUpcomingTime24(currentNowMs);
+        if (nextCustom) {
+          setUseCustomBookingTime(true);
+          setCustomBookingTime24(nextCustom);
+          setBookingTime(formatTime24To12(nextCustom));
+        } else {
+          setBookingDate(upcomingBookingDates[1]);
+          setBookingTime(BOOKING_TIME_SLOTS[0]);
+        }
+      }
     }
-  }, [bookingDate, bookingTime, currentNowMs, todayAllSlotsPast, upcomingBookingDates]);
+  }, [bookingDate, bookingTime, currentNowMs, todayEnded, upcomingBookingDates, useCustomBookingTime]);
   const [bookingNotes, setBookingNotes] = useState("");
   const [bookingAddress, setBookingAddress] = useState("32 Epworth School Rd, Scottsville, PMB");
   const [bookingPhone, setBookingPhone] = useState("+27 82 ");
@@ -3685,7 +3728,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       });
     }
 
-    const schedulePayload = buildScheduledAt(bookingDate, bookingTime);
+    if (useCustomBookingTime && !/^\d{1,2}:\d{2}$/.test(customBookingTime24.trim())) {
+      setBookingError("Please choose a valid custom arrival time.");
+      return;
+    }
+
+    const effectiveBookingTime = useCustomBookingTime ? formatTime24To12(customBookingTime24) : bookingTime;
+    const schedulePayload = buildScheduledAt(bookingDate, effectiveBookingTime);
     if (schedulePayload.scheduledAtMs !== null && schedulePayload.scheduledAtMs <= Date.now()) {
       setBookingError("That time slot has already passed. Please choose an upcoming arrival time.");
       return;
@@ -5150,19 +5199,36 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <label className="text-[10px] font-black uppercase tracking-wider text-black/40">Select Day</label>
                       <div className="grid grid-cols-3 gap-2">
                         {upcomingBookingDates.map((dateOpt, idx) => {
-                          const isDisabledDay = idx === 0 && todayAllSlotsPast;
+                          const isDisabledDay = idx === 0 && todayEnded;
                           return (
                             <button
                               key={dateOpt}
                               type="button"
                               disabled={isDisabledDay}
-                              title={isDisabledDay ? "All time slots for today have passed" : undefined}
+                              title={isDisabledDay ? "No remaining time slots available today" : undefined}
                               onClick={() => {
                                 setBookingDate(dateOpt);
+                                if (useCustomBookingTime) {
+                                  if (idx === 0 && isBookingSlotPast(dateOpt, formatTime24To12(customBookingTime24), currentNowMs)) {
+                                    const nextCustom = getNextUpcomingTime24(currentNowMs);
+                                    if (nextCustom) {
+                                      setCustomBookingTime24(nextCustom);
+                                      setBookingTime(formatTime24To12(nextCustom));
+                                    }
+                                  }
+                                  return;
+                                }
                                 const firstOpen = BOOKING_TIME_SLOTS.find(
                                   (slot) => !isBookingSlotPast(dateOpt, slot, currentNowMs)
                                 );
-                                if (firstOpen) setBookingTime(firstOpen);
+                                if (firstOpen) {
+                                  setBookingTime(firstOpen);
+                                } else {
+                                  const nextCustom = getNextUpcomingTime24(currentNowMs) || "18:00";
+                                  setUseCustomBookingTime(true);
+                                  setCustomBookingTime24(nextCustom);
+                                  setBookingTime(formatTime24To12(nextCustom));
+                                }
                               }}
                               className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
                                 isDisabledDay
@@ -5179,27 +5245,32 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-wider text-black/40 flex items-center justify-between">
-                        <span>Arrival Hour Slot</span>
+                        <span>Arrival Time</span>
                         <span className="font-semibold normal-case tracking-normal text-black/40 tabular-nums">
                           Now {new Date(currentNowMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {BOOKING_TIME_SLOTS.map((timeOpt) => {
                           const slotPassed = isBookingSlotPast(bookingDate, timeOpt, currentNowMs);
+                          const isSelected = !useCustomBookingTime && bookingTime === timeOpt;
                           return (
                             <button
                               key={timeOpt}
                               type="button"
                               disabled={slotPassed}
                               title={slotPassed ? "This time slot has already passed" : undefined}
-                              onClick={() => setBookingTime(timeOpt)}
+                              onClick={() => {
+                                setUseCustomBookingTime(false);
+                                setBookingTime(timeOpt);
+                                setBookingError("");
+                              }}
                               className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
                                 slotPassed
                                   ? "border-black/5 bg-gray-100/70 text-black/30 cursor-not-allowed line-through"
-                                  : bookingTime === timeOpt
+                                  : isSelected
                                     ? "bg-black text-white border-black cursor-pointer"
                                     : "border-black/5 bg-gray-50/50 hover:bg-gray-100 cursor-pointer"
                               }`}
@@ -5208,7 +5279,58 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             </button>
                           );
                         })}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseCustomBookingTime(true);
+                            setBookingError("");
+                            const initialCustom =
+                              bookingDate === upcomingBookingDates[0] &&
+                              isBookingSlotPast(bookingDate, formatTime24To12(customBookingTime24), currentNowMs)
+                                ? getNextUpcomingTime24(currentNowMs) || getCurrentTime24(currentNowMs)
+                                : customBookingTime24 || "09:00";
+                            setCustomBookingTime24(initialCustom);
+                            setBookingTime(formatTime24To12(initialCustom));
+                          }}
+                          className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                            useCustomBookingTime
+                              ? "bg-black text-white border-black"
+                              : "border-black/5 bg-gray-50/50 hover:bg-gray-100 text-black"
+                          }`}
+                        >
+                          <Clock size={11} />
+                          <span>Custom</span>
+                        </button>
                       </div>
+
+                      {useCustomBookingTime && (
+                        <div className="p-2.5 rounded-2xl bg-gray-50/80 border border-black/8 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-black/65">Pick custom time</span>
+                            <input
+                              type="time"
+                              aria-label="Custom arrival time"
+                              min={bookingDate === upcomingBookingDates[0] ? getCurrentTime24(currentNowMs) : undefined}
+                              value={customBookingTime24}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setCustomBookingTime24(val);
+                                if (val) {
+                                  setBookingTime(formatTime24To12(val));
+                                }
+                                setBookingError("");
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-white border border-black/15 text-xs font-black text-black focus:outline-none focus:border-black tabular-nums"
+                            />
+                          </div>
+                          {customBookingTime24 &&
+                            isBookingSlotPast(bookingDate, formatTime24To12(customBookingTime24), currentNowMs) && (
+                              <p className="text-[10px] font-bold text-red-600">
+                                Selected time has already passed today. Choose an upcoming time.
+                              </p>
+                            )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-1.5 relative">
