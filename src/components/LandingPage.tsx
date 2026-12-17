@@ -4,6 +4,7 @@ import { useState, useRef, FormEvent, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { GlassButton } from "@/components/ui/apple-tahoe-liquid-glass-button";
 import PhoneMockupBasic from "@/components/ui/phone-mockups-1";
+import VitraPricing, { type VitraPlan } from "@/components/ui/vitra-glass-pricing";
 import { BusinessProvider } from "../types";
 import {
   sanitizeClientString,
@@ -55,6 +56,23 @@ import type { User as FirebaseUser } from "firebase/auth";
 import { auth } from "../firebaseClient";
 
 const BUSINESS_CHECKOUT_URL = "https://whop.com/checkout/plan_ciPWdvzXBOLnY";
+
+const PRO_PARTNER_PLAN: VitraPlan[] = [
+  {
+    id: "pro-partner",
+    name: "Pro Partner Plan",
+    monthly: 499,
+    yearly: 499,
+    metaLabel: "Billed monthly · Cancel anytime",
+    features: [
+      "Live business pin & search discovery in your service area",
+      "Instant nearby job requests & real-time customer chat",
+      "Custom pricing, booking management & job tracking",
+      "Direct customer EFT invoicing with your banking details",
+      "Full Business Partner Dashboard access",
+    ],
+  },
+];
 
 interface LandingPageProps {
   onNavigateToBooking: (query?: string) => void;
@@ -1946,51 +1964,76 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       </section>
 
       {/* Pro Partner Program Section */}
-      <section id="register" className="bg-white py-20 md:py-28 px-6 md:px-12 text-center">
-        <div className="mx-auto max-w-4xl">
-          <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-[#1A1830]/12 bg-white text-[10px] font-black uppercase tracking-[0.2em] text-[#1A1830]/75 shadow-sm mb-8">
-            Pro Partner Program
+      <section id="register" className="bg-white py-20 md:py-28 px-4 sm:px-6 md:px-10">
+        <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+          {/* Left Side: Pro Partner Copy & Actions */}
+          <div className="lg:col-span-6 text-left">
+            <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-[#1A1830]/12 bg-white text-[10px] font-black uppercase tracking-[0.2em] text-[#1A1830]/75 shadow-sm mb-8">
+              Pro Partner Program
+            </div>
+
+            <h2 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter text-[#1A1830] font-heading leading-[1.03] max-w-2xl text-balance">
+              Built for service
+              <br />
+              businesses, too.
+            </h2>
+
+            <p className="text-base sm:text-lg font-bold text-[#1A1830] mt-6">
+              Grow your business without chasing customers.
+            </p>
+
+            <p className="text-sm sm:text-base text-[#7C7A9E] max-w-xl mt-3 leading-relaxed font-medium">
+              Receive nearby job requests, manage your bookings, set your own pricing, chat with customers, and get paid from one powerful dashboard.
+            </p>
+
+            <div className="mt-10 flex flex-wrap items-center gap-6">
+              <button
+                type="button"
+                onClick={() => {
+                  resetRegistrationForm();
+                  setModalMode("register");
+                  setIsRegisterOpen(true);
+                }}
+                className="rounded-full bg-black text-white hover:bg-black/90 active:scale-[0.98] px-10 py-4 text-xs font-black uppercase tracking-widest shadow-xl transition-all hover:scale-[1.03] cursor-pointer border-none"
+              >
+                Register Your Business
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginEmail("");
+                  setLoginPassword("");
+                  setLoginError("");
+                  setModalMode("login");
+                  setIsRegisterOpen(true);
+                }}
+                className="text-xs font-bold text-[#7C7A9E] hover:text-[#1A1830] transition-colors cursor-pointer border-none bg-transparent p-0 inline-flex items-center gap-1.5"
+              >
+                Sign in <ArrowRight size={13} />
+              </button>
+            </div>
           </div>
 
-          <h2 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter text-[#1A1830] font-heading leading-[1.03] max-w-3xl mx-auto text-balance">
-            Built for service
-            <br />
-            businesses, too.
-          </h2>
-
-          <p className="text-base sm:text-lg font-bold text-[#1A1830] mt-6">
-            Grow your business without chasing customers.
-          </p>
-
-          <p className="text-sm sm:text-base text-[#7C7A9E] max-w-xl mx-auto mt-3 leading-relaxed font-medium">
-            Receive nearby job requests, manage your bookings, set your own pricing, chat with customers, and get paid from one powerful dashboard.
-          </p>
-
-          <div className="mt-10 flex flex-col items-center gap-4">
-            <button
-              type="button"
-              onClick={() => {
-                resetRegistrationForm();
-                setModalMode("register");
-                setIsRegisterOpen(true);
-              }}
-              className="rounded-full bg-black text-white hover:bg-black/90 active:scale-[0.98] px-12 py-4 text-xs font-black uppercase tracking-widest shadow-xl transition-all hover:scale-[1.03] cursor-pointer border-none"
-            >
-              Register Your Business
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginEmail("");
-                setLoginPassword("");
-                setLoginError("");
-                setModalMode("login");
-                setIsRegisterOpen(true);
-              }}
-              className="text-xs font-bold text-[#7C7A9E] hover:text-[#1A1830] transition-colors cursor-pointer border-none bg-transparent p-0 inline-flex items-center gap-1.5"
-            >
-              Sign in <ArrowRight size={13} />
-            </button>
+          {/* Right Side: Single UrbanDash Glass Pricing Card */}
+          <div className="lg:col-span-6 w-full flex justify-center lg:justify-end">
+            <div className="w-full max-w-[520px]">
+              <VitraPricing
+                plans={PRO_PARTNER_PLAN}
+                currency="R"
+                ctaLabel="Get Started"
+                defaultSelected="pro-partner"
+                embedded={true}
+                showBillingToggle={false}
+                alwaysShowDecimals={false}
+                tilt={9}
+                water={true}
+                onSelect={() => {
+                  resetRegistrationForm();
+                  setModalMode("register");
+                  setIsRegisterOpen(true);
+                }}
+              />
+            </div>
           </div>
         </div>
       </section>
