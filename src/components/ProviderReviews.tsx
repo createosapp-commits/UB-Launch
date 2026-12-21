@@ -281,7 +281,7 @@ export function ReviewForm({
             onChange={(e) => setClientName(e.target.value)}
             maxLength={100}
             placeholder="e.g. Alex M."
-            className="w-full text-xs font-medium px-3.5 py-2.5 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black text-black"
+            className="w-full text-xs font-medium px-3.5 py-2.5 liquid-glass-input rounded-xl text-[#1A1830]"
           />
         </div>
       )}
@@ -297,7 +297,7 @@ export function ReviewForm({
             onChange={(e) => setServiceName(e.target.value)}
             maxLength={150}
             placeholder="e.g. Leaky Sink Repair"
-            className="w-full text-xs font-medium px-3.5 py-2.5 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black text-black"
+            className="w-full text-xs font-medium px-3.5 py-2.5 liquid-glass-input rounded-xl text-[#1A1830]"
           />
         </div>
       )}
@@ -318,7 +318,7 @@ export function ReviewForm({
           maxLength={1000}
           rows={3}
           placeholder="Share arrival time, workmanship, and pricing clarity..."
-          className="w-full text-xs font-medium px-3.5 py-2.5 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black text-black resize-none"
+          className="w-full text-xs font-medium px-3.5 py-2.5 liquid-glass-input rounded-xl text-[#1A1830] resize-none"
         />
       </div>
 
@@ -332,7 +332,7 @@ export function ReviewForm({
             type="button"
             onClick={onCancel}
             disabled={isSubmitting}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-black/65 hover:text-black hover:bg-black/5 transition-colors cursor-pointer border-none bg-transparent whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl liquid-glass-btn text-xs font-semibold text-[#1A1830]/75 hover:text-[#1A1830] cursor-pointer whitespace-nowrap shrink-0"
           >
             Cancel
           </button>
@@ -340,7 +340,7 @@ export function ReviewForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="px-5 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer border-none disabled:opacity-50 whitespace-nowrap shrink-0"
+          className="px-5 py-2.5 rounded-xl liquid-glass-btn-dark text-xs font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
         >
           {isSubmitting ? "Submitting..." : "Submit Review"}
         </button>
@@ -398,14 +398,14 @@ export function ProviderReviewsPanel({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 liquid-glass-surface rounded-xl overflow-x-auto">
           <button
             type="button"
             onClick={() => setStarFilter("all")}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer border-none whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               starFilter === "all"
-                ? "bg-white text-black shadow-sm"
-                : "text-black/55 hover:text-black bg-transparent"
+                ? "liquid-glass-btn-dark"
+                : "text-[#1A1830]/60 hover:text-[#1A1830] hover:bg-white/50 bg-transparent border border-transparent"
             }`}
           >
             All ({stats.writtenCount})
@@ -415,10 +415,10 @@ export function ProviderReviewsPanel({
               key={s}
               type="button"
               onClick={() => setStarFilter(s)}
-              className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer border-none whitespace-nowrap shrink-0 tabular-nums ${
+              className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                 starFilter === s
-                  ? "bg-white text-black shadow-sm"
-                  : "text-black/55 hover:text-black bg-transparent"
+                  ? "liquid-glass-btn-dark"
+                  : "text-[#1A1830]/60 hover:text-[#1A1830] hover:bg-white/50 bg-transparent border border-transparent"
               }`}
             >
               {s} {s === 1 ? "Star" : "Stars"}
@@ -430,7 +430,7 @@ export function ProviderReviewsPanel({
           <button
             type="button"
             onClick={() => setShowWriteForm(true)}
-            className="px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer border-none inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl liquid-glass-btn-dark text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
           >
             <MessageSquarePlus size={14} />
             Write a Review
@@ -439,7 +439,7 @@ export function ProviderReviewsPanel({
       </div>
 
       {allowWriting && onSubmitReview && showWriteForm && (
-        <div className="p-4 bg-neutral-50/70 border border-black/10 rounded-2xl">
+        <div className="p-4 liquid-glass-surface rounded-2xl">
           <ReviewForm
             provider={provider}
             defaultServiceName={defaultServiceName}
@@ -452,7 +452,7 @@ export function ProviderReviewsPanel({
       )}
 
       {filteredReviews.length === 0 ? (
-        <div className="py-8 text-center border border-black/8 rounded-2xl px-4 space-y-2">
+        <div className="py-8 text-center liquid-glass-surface rounded-2xl px-4 space-y-2">
           <ShieldCheck size={24} className="mx-auto text-black/25 stroke-[1.5]" />
           <p className="text-xs font-semibold text-black/65">
             {starFilter === "all"
@@ -468,7 +468,7 @@ export function ProviderReviewsPanel({
             <button
               type="button"
               onClick={() => setShowWriteForm(true)}
-              className="mt-2 px-4 py-2 rounded-xl bg-black text-white text-xs font-semibold hover:bg-neutral-800 transition-colors cursor-pointer border-none"
+              className="mt-2 px-4 py-2 rounded-xl liquid-glass-btn-dark text-xs font-semibold cursor-pointer"
             >
               Write First Review
             </button>
@@ -550,7 +550,7 @@ export function ProviderReviewsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-white rounded-3xl border border-black/10 shadow-2xl p-6 max-h-[85vh] flex flex-col text-left"
+        className="w-full max-w-lg liquid-glass-modal rounded-3xl p-6 max-h-[85vh] flex flex-col text-left"
       >
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-black/8 shrink-0">
           <div>
@@ -617,7 +617,7 @@ export function LeaveBookingReviewModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white rounded-3xl border border-black/10 shadow-2xl p-6 text-left"
+        className="w-full max-w-md liquid-glass-modal rounded-3xl p-6 text-left"
       >
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-black/8 mb-4">
           <div>

@@ -1538,9 +1538,9 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
       </div>
       
       {/* Dynamic Header */}
-      <header className="bg-white/65 backdrop-blur-2xl border-b border-white/70 px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40 shadow-[0_8px_30px_rgba(26,24,48,0.05)]">
+      <header className="liquid-glass-nav px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-white border border-black/10 rounded-full flex items-center justify-center shadow-md overflow-hidden shrink-0">
+          <div className="w-10 h-10 liquid-glass-surface rounded-full flex items-center justify-center shadow-md overflow-hidden shrink-0">
             <img 
               src={currentBusiness.logoUrl || currentBusiness.profileImageUrl || "https://lh3.googleusercontent.com/d/1n1ZeKIMw-hAv5Fp_PhqPFt4begFn3kTH"} 
               alt={currentBusiness.name} 
@@ -1620,7 +1620,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
           <div className="pointer-events-auto w-full md:w-20 rounded-2xl md:rounded-[2.5rem] px-4 md:px-0 py-2 md:py-8 flex flex-row md:flex-col items-center justify-center md:justify-start gap-6 liquid-glass-premium h-14 md:h-auto md:min-h-[320px]">
             {/* Business Portal Profile / Monogram Disk */}
             <div 
-              className="hidden md:flex w-12 h-12 rounded-full bg-black items-center justify-center cursor-default transition-all shadow-[0_10px_20px_rgba(0,0,0,0.15)] group relative shrink-0 overflow-hidden"
+              className="hidden md:flex w-12 h-12 rounded-full liquid-glass-btn-dark items-center justify-center cursor-default transition-all group relative shrink-0 overflow-hidden"
             >
               {(currentBusiness.profileImageUrl || currentBusiness.logoUrl) ? (
                 <img
@@ -1634,7 +1634,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </span>
               )}
               {/* Tooltip */}
-              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                 {currentBusiness.name}
               </span>
             </div>
@@ -1650,11 +1650,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 id="tab-dashboard-btn"
                 onClick={() => setActiveTab("dashboard")}
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
-                  activeTab === "dashboard" ? "bg-black text-white shadow-md scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  activeTab === "dashboard" ? "liquid-glass-btn-dark scale-105" : "border border-transparent bg-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                 }`}
               >
                 <Layers size={18} />
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   Jobs
                 </span>
                 {activeBookings.length > 0 && (
@@ -1669,11 +1669,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 id="tab-invoices-btn"
                 onClick={() => setActiveTab("invoices")}
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
-                  activeTab === "invoices" ? "bg-black text-white shadow-md scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  activeTab === "invoices" ? "liquid-glass-btn-dark scale-105" : "border border-transparent bg-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                 }`}
               >
                 <Receipt size={18} />
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   Invoices
                 </span>
                 {invoicesNeedingAttention.length > 0 && (
@@ -1693,11 +1693,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   }
                 }}
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
-                  activeTab === "messaging" ? "bg-black text-white shadow-md scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  activeTab === "messaging" ? "liquid-glass-btn-dark scale-105" : "border border-transparent bg-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                 }`}
               >
                 <MessageSquare size={18} />
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   Messages
                 </span>
               </button>
@@ -1707,11 +1707,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 id="tab-reviews-btn"
                 onClick={() => setActiveTab("reviews")}
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
-                  activeTab === "reviews" ? "bg-black text-white shadow-md scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  activeTab === "reviews" ? "liquid-glass-btn-dark scale-105" : "border border-transparent bg-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                 }`}
               >
                 <Star size={18} />
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   Reviews ({trustStats.totalCount})
                 </span>
               </button>
@@ -1721,11 +1721,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 id="tab-settings-btn"
                 onClick={() => setActiveTab("settings")}
                 className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
-                  activeTab === "settings" ? "bg-black text-white shadow-md scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  activeTab === "settings" ? "liquid-glass-btn-dark scale-105" : "border border-transparent bg-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                 }`}
               >
                 <Settings size={18} />
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   Settings
                 </span>
               </button>
@@ -1842,7 +1842,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
                   {/* Invoice sent success notification alert */}
                   {invoiceSentSuccessAlert && (
-                    <div className="p-3.5 bg-black text-white text-xs font-bold rounded-2xl flex items-center justify-between shadow-lg">
+                    <div className="p-3.5 liquid-glass-header-dark text-white text-xs font-bold rounded-2xl flex items-center justify-between shadow-lg">
                       <span className="flex items-center gap-2">
                         <CheckCircle2 size={16} className="text-emerald-400" />
                         {invoiceSentSuccessAlert}
@@ -1950,7 +1950,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                       type="button"
                                       disabled={!startGate.allowed}
                                       onClick={() => handleUpdateBookingStatus(b.id, "in_progress")}
-                                      className="px-4 py-2 rounded-2xl text-xs font-black uppercase tracking-wide flex items-center gap-1.5 border border-black/15 bg-black/5 text-black disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                                      className="px-4 py-2 rounded-2xl liquid-glass-btn text-xs font-black uppercase tracking-wide flex items-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                                     >
                                       <Layers size={14} /> Start Job
                                     </button>
@@ -2067,7 +2067,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             </p>
                           </div>
 
-                          <div className="p-3.5 bg-gray-50/50 rounded-2xl border border-black/5 text-xs text-black/70 italic max-w-xl">
+                          <div className="p-3.5 liquid-glass-surface rounded-2xl text-xs text-[#1A1830]/70 italic max-w-xl">
                             "{b.notes}"
                           </div>
                         </div>
@@ -2110,7 +2110,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 type="button"
                                 disabled={!startGate.allowed}
                                 onClick={() => handleUpdateBookingStatus(b.id, "in_progress")}
-                                className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-black uppercase text-black border border-black/20 hover:border-black bg-black/5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
+                                className="w-full sm:w-auto px-4 py-2 rounded-2xl liquid-glass-btn text-xs font-black uppercase cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
                               >
                                 <Layers size={14} /> Start Job
                               </button>
@@ -2123,7 +2123,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               type="button"
                               disabled={!startGate.allowed}
                               onClick={() => handleUpdateBookingStatus(b.id, "in_progress")}
-                              className="w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-black uppercase text-black border border-black/20 hover:border-black bg-black/5 cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
+                              className="w-full sm:w-auto px-4 py-2 rounded-2xl liquid-glass-btn text-xs font-black uppercase cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed"
                             >
                               <Layers size={14} /> Start Job
                             </button>
@@ -2202,7 +2202,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     })}
 
                     {bookings.length === 0 && (
-                      <div className="bg-white rounded-3xl p-12 text-center border border-black/5 text-black/40 space-y-2">
+                      <div className="liquid-glass-premium rounded-3xl p-12 text-center text-[#1A1830]/45 space-y-2">
                         <Bell size={38} className="mx-auto text-black/15 stroke-[1.5]" />
                         <h4 className="font-bold text-black">No jobs yet</h4>
                         <p className="text-xs text-black/45 max-w-sm mx-auto">
@@ -2249,7 +2249,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 )}
 
                 {invoiceSentSuccessAlert && (
-                  <div className="p-3.5 bg-black text-white text-xs font-bold rounded-2xl flex items-center justify-between shadow-lg">
+                  <div className="p-3.5 liquid-glass-header-dark text-white text-xs font-bold rounded-2xl flex items-center justify-between shadow-lg">
                     <span className="flex items-center gap-2">
                       <CheckCircle2 size={16} className="text-emerald-400" />
                       {invoiceSentSuccessAlert}
@@ -2290,17 +2290,17 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </div>
 
                 {/* Filter Bar */}
-                <div className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-6 space-y-5">
+                <div className="liquid-glass-premium rounded-3xl p-5 sm:p-6 space-y-5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/5 pb-4">
                     <div>
-                      <h2 className="text-xl font-black tracking-tight text-black font-heading leading-tight flex items-center gap-2">
+                      <h2 className="text-xl font-black tracking-tight text-[#1A1830] font-heading leading-tight flex items-center gap-2">
                         <Receipt size={18} /> Invoices & Payment History
                       </h2>
-                      <p className="text-xs text-black/45 font-medium mt-0.5">
+                      <p className="text-xs text-[#1A1830]/50 font-medium mt-0.5">
                         Manage invoices, verify EFT proof of payment, approve arrangements, or download PDFs.
                       </p>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 bg-black/[0.04] p-1 rounded-2xl border border-black/5">
+                    <div className="flex flex-wrap gap-1.5 liquid-glass-surface p-1 rounded-2xl">
                       {(
                         [
                           { id: "all", label: "All" },
@@ -2315,10 +2315,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           key={tab.id}
                           type="button"
                           onClick={() => setInvoicesFilter(tab.id)}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer border-none ${
+                          className={`px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
                             invoicesFilter === tab.id
-                              ? "bg-white text-black shadow-sm"
-                              : "bg-transparent text-black/50 hover:text-black"
+                              ? "liquid-glass-btn-dark text-white"
+                              : "bg-transparent border border-transparent text-[#1A1830]/55 hover:text-[#1A1830] hover:bg-white/40"
                           }`}
                         >
                           {tab.label}
@@ -2365,7 +2365,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           return (
                             <div
                               key={inv.id}
-                              className="p-4 rounded-2xl border border-black/10 bg-gray-50/40 hover:bg-white transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                              className="p-4 rounded-2xl liquid-glass-surface hover:bg-white/70 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
                             >
                               <div className="space-y-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-2">
@@ -2386,7 +2386,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                         : inv.status === "arrangement_approved"
                                         ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
                                         : inv.status === "void"
-                                        ? "bg-gray-100 text-black/45 border border-black/10"
+                                        ? "bg-white/45 text-black/50 border border-black/10 backdrop-blur-sm"
                                         : "bg-amber-50 text-amber-800 border border-amber-200"
                                     }`}
                                   >
@@ -2430,7 +2430,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   <button
                                     type="button"
                                     onClick={() => openEditInvoiceModal(inv, matchedB)}
-                                    className="px-3 py-2 rounded-xl border border-black/10 hover:border-black text-[11px] font-bold text-black/75 hover:text-black bg-white cursor-pointer flex items-center gap-1"
+                                    className="px-3 py-2 rounded-xl liquid-glass-btn text-[11px] font-bold text-[#1A1830]/80 hover:text-[#1A1830] cursor-pointer flex items-center gap-1"
                                   >
                                     <Edit3 size={12} /> Edit
                                   </button>
@@ -2446,7 +2446,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                       businessAddress: currentBusiness.address
                                     });
                                   }}
-                                  className="px-3 py-2 rounded-xl border border-black/10 hover:border-black text-[11px] font-bold text-black/75 hover:text-black bg-white cursor-pointer flex items-center gap-1"
+                                  className="px-3 py-2 rounded-xl liquid-glass-btn text-[11px] font-bold text-[#1A1830]/80 hover:text-[#1A1830] cursor-pointer flex items-center gap-1"
                                 >
                                   <Download size={12} /> PDF
                                 </button>
@@ -2469,12 +2469,12 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.25 }}
-                className="bg-white rounded-3xl border border-black/5 shadow-sm h-[calc(100vh-190px)] min-h-[460px] overflow-hidden flex"
+                className="liquid-glass-premium rounded-3xl h-[calc(100vh-190px)] min-h-[460px] overflow-hidden flex"
               >
                 {/* Conversations Sidebar List */}
-                <div className={`w-full md:w-80 border-r border-black/5 flex flex-col h-full bg-stone-50/40 ${activeChatBookingId ? "hidden md:flex" : "flex"}`}>
+                <div className={`w-full md:w-80 border-r border-black/5 flex flex-col h-full bg-white/30 backdrop-blur-md ${activeChatBookingId ? "hidden md:flex" : "flex"}`}>
                   <div className="p-5 border-b border-black/5">
-                    <h3 className="font-black text-sm uppercase tracking-widest text-black flex items-center gap-1.5">
+                    <h3 className="font-black text-sm uppercase tracking-widest text-[#1A1830] flex items-center gap-1.5">
                       <MessageSquare size={13} /> Active Chats
                     </h3>
                   </div>
@@ -2484,16 +2484,16 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       <div
                         key={ch.bookingId}
                         onClick={() => setActiveChatBookingId(ch.bookingId)}
-                        className={`p-3 rounded-2xl border text-left cursor-pointer transition-all ${
+                        className={`p-3 rounded-2xl text-left cursor-pointer transition-all ${
                           activeChatBookingId === ch.bookingId
-                            ? "bg-black text-white border-black"
-                            : "bg-white hover:bg-gray-50 text-black border-black/5 shadow-sm"
+                            ? "liquid-glass-btn-dark"
+                            : "liquid-glass-surface hover:bg-white/75 text-[#1A1830]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5 mb-0.5">
                           <p className="font-black text-xs truncate tracking-tight">{ch.clientName}</p>
                           <span className={`text-[8px] font-black uppercase tracking-wider px-1.5 rounded ${
-                            activeChatBookingId === ch.bookingId ? "bg-white/10 text-white" : "bg-black/5 text-black/50"
+                            activeChatBookingId === ch.bookingId ? "bg-white/15 text-white" : "bg-black/5 text-black/50"
                           }`}>
                             {ch.status}
                           </span>
@@ -2516,7 +2516,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </div>
 
                 {/* Chat Message Window */}
-                <div className={`flex-1 flex flex-col h-full bg-white ${activeChatBookingId ? "flex" : "hidden md:flex"}`}>
+                <div className={`flex-1 flex flex-col h-full bg-white/25 ${activeChatBookingId ? "flex" : "hidden md:flex"}`}>
                   {activeChatBookingId ? (
                     <>
                       {/* Active Chat Header */}
@@ -2571,14 +2571,14 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             <button
                               type="button"
                               onClick={() => handleDeleteBusinessChat(activeChatBookingId)}
-                              className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer border-none"
+                              className="px-3 py-1.5 rounded-xl liquid-glass-btn-danger-solid text-[10px] font-black uppercase tracking-wider cursor-pointer"
                             >
                               Delete Chat
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteChatBookingId(null)}
-                              className="px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-100 text-black text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-black/10"
+                              className="px-3 py-1.5 rounded-xl liquid-glass-btn text-[10px] font-bold uppercase tracking-wider cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -2607,8 +2607,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               >
                                 <div className={`max-w-[85%] sm:max-w-[70%] p-3.5 rounded-3xl text-sm ${
                                   isMe 
-                                    ? "bg-black text-white rounded-tr-none" 
-                                    : "bg-gray-100 text-black rounded-tl-none border border-black/5"
+                                    ? "liquid-glass-btn-dark rounded-tr-none" 
+                                    : "liquid-glass-surface text-[#1A1830] rounded-tl-none"
                                 }`}>
                                   <span className={`text-[10px] font-bold block mb-1 ${isMe ? "text-white/70" : "text-black/55"}`}>
                                     {displaySender}
@@ -2640,7 +2640,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         if (!chatInv) return null;
                         const hasReq = chatInv.paymentArrangement?.status === "requested";
                         return (
-                          <div className="px-4 py-2.5 border-t border-black/5 bg-neutral-50 shrink-0 space-y-2">
+                          <div className="px-4 py-2.5 border-t border-black/5 bg-white/40 backdrop-blur-md shrink-0 space-y-2">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               <div className="flex items-center gap-2 min-w-0">
                                 <Receipt size={13} className="text-black/60 shrink-0" />
@@ -2674,7 +2674,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     );
                                     setShowChatArrangementBox((prev) => !prev);
                                   }}
-                                  className="px-2.5 py-1 rounded-xl bg-black text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer border-none"
+                                  className="px-2.5 py-1 rounded-xl liquid-glass-btn-dark text-[10px] font-bold uppercase tracking-wider cursor-pointer"
                                 >
                                   {hasReq ? "Respond to Arrangement" : "Set Arrangement"}
                                 </button>
@@ -2682,7 +2682,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             </div>
 
                             {showChatArrangementBox && (
-                              <div className="p-3 bg-white rounded-2xl border border-black/10 space-y-2.5 text-xs">
+                              <div className="p-3 liquid-glass-surface rounded-2xl space-y-2.5 text-xs">
                                 {chatInv.paymentArrangement?.requestedNotes && (
                                   <p className="text-[11px] text-black/70 italic">
                                     Customer note: "{chatInv.paymentArrangement.requestedNotes}"
@@ -2693,7 +2693,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     type="date"
                                     value={arrangementDateInput}
                                     onChange={(e) => setArrangementDateInput(e.target.value)}
-                                    className="text-xs px-3 py-2 bg-gray-50 border border-black/10 rounded-xl font-semibold text-black"
+                                    className="text-xs px-3 py-2 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                                   />
                                   <input
                                     type="number"
@@ -2702,7 +2702,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     value={arrangementAmountInput}
                                     onChange={(e) => setArrangementAmountInput(e.target.value)}
                                     placeholder="Agreed amount"
-                                    className="text-xs px-3 py-2 bg-gray-50 border border-black/10 rounded-xl font-semibold text-black"
+                                    className="text-xs px-3 py-2 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                                   />
                                 </div>
                                 <input
@@ -2710,7 +2710,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   value={arrangementTermsInput}
                                   onChange={(e) => setArrangementTermsInput(e.target.value)}
                                   placeholder="Optional terms or message to customer..."
-                                  className="w-full text-xs px-3 py-2 bg-gray-50 border border-black/10 rounded-xl font-medium text-black"
+                                  className="w-full text-xs px-3 py-2 liquid-glass-input rounded-xl font-medium text-[#1A1830]"
                                 />
                                 <label className="flex items-center gap-2 text-[11px] font-semibold text-black/75 cursor-pointer">
                                   <input
@@ -2725,7 +2725,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     type="button"
                                     disabled={isProcessingArrangement}
                                     onClick={() => void handleArrangementDecision(chatInv, "approve")}
-                                    className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none disabled:opacity-50"
+                                    className="px-3.5 py-2 rounded-xl liquid-glass-btn-success font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
                                   >
                                     Approve Arrangement
                                   </button>
@@ -2733,7 +2733,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     type="button"
                                     disabled={isProcessingArrangement}
                                     onClick={() => void handleArrangementDecision(chatInv, "decline")}
-                                    className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                                    className="px-3.5 py-2 rounded-xl liquid-glass-btn-danger font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
                                   >
                                     Decline
                                   </button>
@@ -2746,11 +2746,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
                       {/* Chat Input form */}
                       {bizChatError && (
-                        <div className="px-4 pt-2 text-xs font-semibold text-red-700 bg-red-50 border-t border-red-200 flex items-center gap-1.5">
+                        <div className="px-4 pt-2 text-xs font-semibold text-red-700 bg-red-500/10 border-t border-red-500/20 flex items-center gap-1.5">
                           <AlertCircle size={13} /> {bizChatError}
                         </div>
                       )}
-                      <form onSubmit={handleSendMessage} className="p-4 border-t border-black/5 flex items-center gap-3 bg-stone-50/40 shrink-0">
+                      <form onSubmit={handleSendMessage} className="p-4 border-t border-black/5 flex items-center gap-3 bg-white/35 backdrop-blur-md shrink-0">
                         <input
                           type="text"
                           placeholder="Type message..."
@@ -2759,12 +2759,12 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             setInputText(e.target.value);
                             if (bizChatError) setBizChatError(null);
                           }}
-                          className="flex-1 text-sm bg-white border border-black/10 rounded-2xl px-4 py-3 focus:outline-none focus:border-black font-medium text-black"
+                          className="flex-1 text-sm liquid-glass-input rounded-2xl px-4 py-3 font-medium text-[#1A1830]"
                         />
                         <button
                           type="submit"
                           aria-label="Send message"
-                          className="p-3.5 rounded-2xl bg-black text-white hover:bg-neutral-800 transition-colors flex items-center justify-center cursor-pointer shadow-sm border-none"
+                          className="p-3.5 rounded-2xl liquid-glass-btn-dark flex items-center justify-center cursor-pointer"
                         >
                           <Send size={15} />
                         </button>
@@ -2791,7 +2791,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.25 }}
-                className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8"
+                className="liquid-glass-premium rounded-3xl p-5 sm:p-8"
               >
                 <div className="border-b border-black/5 pb-5 mb-6">
                   <h2 className="text-xl font-black tracking-tight text-black font-heading leading-tight flex items-center gap-2">
@@ -2821,7 +2821,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 className="space-y-6"
               >
                 {/* SECTION 1: PROVIDER PROFILE (Branding, Business Details, Contact & Service Areas) */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-6">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-6">
                   <div className="border-b border-black/5 pb-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
                       <Building2 className="text-black" size={18} />
@@ -2837,9 +2837,9 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   </div>
 
                   {/* Logo & Profile Photo Upload Row */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl bg-neutral-50/80 border border-black/8">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl liquid-glass-surface">
                     <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-2xl bg-white border border-black/10 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                      <div className="w-16 h-16 rounded-2xl liquid-glass-surface overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
                         <img
                           src={currentBusiness.logoUrl || "https://lh3.googleusercontent.com/d/1n1ZeKIMw-hAv5Fp_PhqPFt4begFn3kTH"}
                           alt="Company Logo"
@@ -2849,7 +2849,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       <div className="min-w-0 space-y-1.5">
                         <div className="text-xs font-black text-black">Company Logo</div>
                         <p className="text-[11px] text-black/50 font-medium">Shown on your header, invoices, and listings</p>
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black text-white text-[11px] font-bold cursor-pointer hover:bg-neutral-800 transition-colors">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl liquid-glass-btn-dark text-[11px] font-bold cursor-pointer">
                           <Upload size={12} />
                           <span>{isUploadingLogo ? "Uploading..." : "Upload Logo"}</span>
                           <input
@@ -2868,7 +2868,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     </div>
 
                     <div className="flex items-center gap-4">
-                      <div className="w-16 h-16 rounded-full bg-black text-white border border-black/10 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                      <div className="w-16 h-16 rounded-full liquid-glass-btn-dark overflow-hidden flex items-center justify-center shrink-0">
                         {currentBusiness.profileImageUrl ? (
                           <img
                             src={currentBusiness.profileImageUrl}
@@ -2884,7 +2884,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       <div className="min-w-0 space-y-1.5">
                         <div className="text-xs font-black text-black">Profile Picture</div>
                         <p className="text-[11px] text-black/50 font-medium">Displayed in sidebar and customer chats</p>
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-black/15 text-black text-[11px] font-bold cursor-pointer hover:border-black transition-colors">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl liquid-glass-btn text-[11px] font-bold cursor-pointer">
                           <Camera size={12} />
                           <span>{isUploadingProfilePic ? "Uploading..." : "Upload Photo"}</span>
                           <input
@@ -2937,7 +2937,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           disabled
                           type="text"
                           value={currentBusiness.name}
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/5 rounded-2xl font-black text-black/50"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-black text-[#1A1830]/50 opacity-75 cursor-not-allowed"
                         />
                       </div>
 
@@ -2948,7 +2948,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           required
                           value={currentBusiness.ownerName || ""}
                           onChange={(e) => setCurrentBusiness(prev => ({ ...prev, ownerName: e.target.value }))}
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
 
@@ -2959,7 +2959,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           required
                           value={currentBusiness.phone}
                           onChange={(e) => setCurrentBusiness(prev => ({ ...prev, phone: e.target.value }))}
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
 
@@ -2969,7 +2969,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           disabled
                           type="text"
                           value={currentBusiness.category.toUpperCase()}
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/5 rounded-2xl font-bold text-black/50"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-bold text-[#1A1830]/50 opacity-75 cursor-not-allowed"
                         />
                       </div>
 
@@ -3024,13 +3024,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             }}
                             onBlur={() => setTimeout(() => setShowSettingsAddressSuggestions(false), 200)}
                             placeholder="Street address for distance & ETA calculations"
-                            className="w-full text-sm pl-4 pr-24 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                            className="w-full text-sm pl-4 pr-24 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                           />
                           <button
                             type="button"
                             onClick={handleUseCurrentGpsInSettings}
                             disabled={isLocatingSettingsGps}
-                            className="absolute right-2 top-2 bottom-2 px-3 rounded-xl bg-black/5 hover:bg-black hover:text-white text-black text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer border-none disabled:opacity-50"
+                            className="absolute right-2 top-2 bottom-2 px-3 rounded-xl liquid-glass-btn text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                           >
                             <Navigation size={11} />
                             <span>{isLocatingSettingsGps ? "Pinning..." : "Use GPS"}</span>
@@ -3043,7 +3043,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           </div>
                         )}
                         {showSettingsAddressSuggestions && settingsAddressSuggestions.length > 0 && (
-                          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-black/10 rounded-2xl shadow-xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1">
+                          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 liquid-glass-dropdown rounded-2xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1">
                             {settingsAddressSuggestions.map((s) => (
                               <button
                                 key={s.placeId}
@@ -3069,7 +3069,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                     setSettingsLocationError(details.error);
                                   }
                                 }}
-                                className="w-full text-left p-2 rounded-xl flex items-start gap-2 text-xs hover:bg-black hover:text-white transition-colors border-none bg-transparent cursor-pointer"
+                                className="w-full text-left p-2 rounded-xl flex items-start gap-2 text-xs hover:bg-[#1A1830]/8 hover:text-[#1A1830] transition-colors border-none bg-transparent cursor-pointer"
                               >
                                 <MapPin size={13} className="shrink-0 mt-0.5" />
                                 <div className="min-w-0">
@@ -3104,7 +3104,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             }));
                           }}
                           placeholder="e.g. Scottsville, Hayfields, Pelham"
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
                     </div>
@@ -3123,7 +3123,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </section>
 
                 {/* SECTION 2: BANKING DETAILS */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-6">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-6">
                   <div className="border-b border-black/5 pb-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
                       <Landmark className="text-black" size={18} />
@@ -3163,7 +3163,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           value={bankingForm.accountHolderName}
                           onChange={(e) => setBankingForm((prev) => ({ ...prev, accountHolderName: e.target.value }))}
                           placeholder="e.g. QuickFlow Plumbing (Pty) Ltd"
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
                       <div>
@@ -3176,7 +3176,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           value={bankingForm.bankName}
                           onChange={(e) => setBankingForm((prev) => ({ ...prev, bankName: e.target.value }))}
                           placeholder="e.g. FNB, Capitec, Standard Bank, Nedbank, Absa"
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
                       <div>
@@ -3189,7 +3189,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           value={bankingForm.accountNumber}
                           onChange={(e) => setBankingForm((prev) => ({ ...prev, accountNumber: e.target.value }))}
                           placeholder="e.g. 62012345678"
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black tabular-nums"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830] tabular-nums"
                         />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
@@ -3200,7 +3200,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           <select
                             value={bankingForm.accountType}
                             onChange={(e) => setBankingForm((prev) => ({ ...prev, accountType: e.target.value }))}
-                            className="w-full text-sm px-3 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                            className="w-full text-sm px-3 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                           >
                             <option value="Cheque / Current">Cheque / Current</option>
                             <option value="Savings">Savings</option>
@@ -3217,7 +3217,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             value={bankingForm.branchCode}
                             onChange={(e) => setBankingForm((prev) => ({ ...prev, branchCode: e.target.value }))}
                             placeholder="e.g. 250655"
-                            className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black tabular-nums"
+                            className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830] tabular-nums"
                           />
                         </div>
                       </div>
@@ -3230,7 +3230,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           value={bankingForm.paymentInstructions || ""}
                           onChange={(e) => setBankingForm((prev) => ({ ...prev, paymentInstructions: e.target.value }))}
                           placeholder="e.g. Please use your Invoice Payment Reference when sending EFT."
-                          className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black"
+                          className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830]"
                         />
                       </div>
                     </div>
@@ -3289,10 +3289,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           type="button"
                           disabled={isSavingPolicy}
                           onClick={() => void handlePolicyChange(opt.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+                          className={`p-4 rounded-2xl text-left transition-all cursor-pointer ${
                             restrictionPolicy === opt.id
-                              ? "bg-black text-white border-black shadow-md"
-                              : "bg-gray-50 hover:bg-gray-100 text-black border-black/10"
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-surface hover:bg-white/75 text-[#1A1830]"
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
@@ -3309,7 +3309,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </section>
 
                 {/* SECTION 3: SUBSCRIPTION CANCELLATION REQUEST */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-5">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-5">
                   <div className="border-b border-black/5 pb-4 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
@@ -3453,7 +3453,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             value={cancellationReason}
                             onChange={(e) => setCancellationReason(e.target.value)}
                             placeholder="Please let us know why you would like to cancel your subscription..."
-                            className="w-full text-sm px-4 py-3 bg-gray-50 border border-black/10 rounded-2xl focus:bg-white focus:outline-none focus:border-black transition-colors font-medium text-black resize-y"
+                            className="w-full text-sm px-4 py-3 liquid-glass-input rounded-2xl font-medium text-[#1A1830] resize-y"
                           />
                           <div className="flex items-center justify-between text-[11px] text-black/45 font-medium">
                             <span>Your subscription stays active until your request is reviewed.</span>
@@ -3465,7 +3465,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           <button
                             type="submit"
                             disabled={isCancellingSubscription}
-                            className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none transition-colors disabled:opacity-60"
+                            className="px-5 py-2.5 rounded-xl liquid-glass-btn-danger-solid text-xs font-bold uppercase tracking-wider cursor-pointer disabled:opacity-60"
                           >
                             {isCancellingSubscription ? "Submitting Request..." : "Submit Cancellation Request"}
                           </button>
@@ -3476,7 +3476,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </section>
 
                 {/* SECTION 4: NOTIFICATIONS */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-5">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-5">
                   <div className="border-b border-black/5 pb-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
                       <Bell className="text-black" size={18} />
@@ -3542,7 +3542,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             saveBusinessChanges(updated);
                           }}
                           className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
-                            enabled ? "bg-neutral-50 border-black/15" : "bg-white border-black/8 opacity-75"
+                            enabled ? "liquid-glass-surface border-white/85" : "bg-white/30 border-white/50 opacity-75"
                           }`}
                         >
                           <div className="min-w-0">
@@ -3563,7 +3563,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </section>
 
                 {/* SECTION 5: ACCOUNT & SECURITY */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-5">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-5">
                   <div className="border-b border-black/5 pb-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
                       <ShieldCheck className="text-black" size={18} />
@@ -3579,11 +3579,11 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8 space-y-1">
+                    <div className="p-4 rounded-2xl liquid-glass-surface space-y-1">
                       <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">Registered Email</span>
-                      <span className="text-sm font-bold text-black block truncate">{currentBusiness.email}</span>
+                      <span className="text-sm font-bold text-[#1A1830] block truncate">{currentBusiness.email}</span>
                     </div>
-                    <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8 space-y-1">
+                    <div className="p-4 rounded-2xl liquid-glass-surface space-y-1">
                       <span className="text-[10px] font-bold text-black/45 uppercase tracking-widest block">Authentication Status</span>
                       <span className="text-sm font-bold text-emerald-700 block">
                         {currentBusiness.firebaseUid ? "Firebase Account Linked" : "Active Provider Session"}
@@ -3609,7 +3609,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       type="button"
                       disabled={isSendingPasswordReset}
                       onClick={handleSendAccountPasswordReset}
-                      className="px-4 py-2.5 rounded-2xl border border-black/15 hover:border-black bg-white text-xs font-bold text-black flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                      className="px-4 py-2.5 rounded-2xl liquid-glass-btn text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-60"
                     >
                       <KeyRound size={14} />
                       <span>{isSendingPasswordReset ? "Sending Reset Link..." : "Send Password Reset Email"}</span>
@@ -3653,14 +3653,14 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           <button
                             type="button"
                             onClick={handleDeleteAccount}
-                            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs uppercase tracking-wide rounded-xl transition-all cursor-pointer border-none"
+                            className="px-4 py-2 liquid-glass-btn-danger-solid font-bold text-xs uppercase tracking-wide rounded-xl cursor-pointer"
                           >
                             Yes, Delete Permanently
                           </button>
                           <button
                             type="button"
                             onClick={() => setShowDeleteConfirm(false)}
-                            className="px-4 py-2 bg-white hover:bg-gray-50 text-black/70 border border-black/10 font-bold text-xs uppercase tracking-wide rounded-xl transition-all cursor-pointer"
+                            className="px-4 py-2 liquid-glass-btn text-[#1A1830]/75 hover:text-[#1A1830] font-bold text-xs uppercase tracking-wide rounded-xl cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -3671,7 +3671,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 </section>
 
                 {/* SECTION 6: SUPPORT & HELP */}
-                <section className="bg-white rounded-3xl border border-black/5 shadow-sm p-5 sm:p-8 space-y-4">
+                <section className="liquid-glass-premium rounded-3xl p-5 sm:p-8 space-y-4">
                   <div className="border-b border-black/5 pb-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-2xl bg-black/5 flex items-center justify-center shrink-0">
                       <LifeBuoy className="text-black" size={18} />
@@ -3686,7 +3686,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-neutral-50 border border-black/8">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl liquid-glass-surface">
                     <div className="space-y-1">
                       <div className="text-xs font-black text-black">UrbanDash Partner Support</div>
                       <p className="text-xs text-black/60 font-medium">
@@ -3695,7 +3695,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     </div>
                     <a
                       href="mailto:urbandashapp@gmail.com?subject=UrbanDash%20Partner%20Support"
-                      className="px-4 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 no-underline shrink-0"
+                      className="px-4 py-2.5 rounded-xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 no-underline shrink-0"
                     >
                       <Mail size={13} />
                       <span>Contact Support</span>
@@ -3717,10 +3717,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
               initial={{ scale: 0.95, opacity: 0, y: 15 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 15 }}
-              className="bg-white rounded-[2rem] w-full max-w-2xl border border-black/10 shadow-[0_25px_70px_rgba(0,0,0,0.25)] overflow-hidden my-8"
+              className="liquid-glass-modal rounded-[2rem] w-full max-w-2xl overflow-hidden my-8"
             >
               {/* Modal Header */}
-              <div className="p-6 pb-4 border-b border-black/5 flex items-center justify-between bg-black text-white">
+              <div className="p-6 pb-4 flex items-center justify-between liquid-glass-header-dark text-white">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-white">
                     {invoiceMode === "view" ? <Receipt size={20} /> : <FileText size={20} />}
@@ -3755,7 +3755,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
               </div>
 
               {/* Booking Context Banner */}
-              <div className="bg-neutral-50 px-6 py-3.5 border-b border-black/5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="bg-white/45 backdrop-blur-md px-6 py-3.5 border-b border-black/5 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div>
                   <span className="text-black/40 font-bold uppercase tracking-wider text-[10px] block">Customer</span>
                   <span className="font-bold text-black">{invoiceModalBooking.clientName || "Customer"}</span>
@@ -3791,7 +3791,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           setInvoiceModalRecord(null);
                           setActiveTab("settings");
                         }}
-                        className="px-3 py-1.5 rounded-xl bg-black text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none shrink-0"
+                        className="px-3 py-1.5 rounded-xl liquid-glass-btn-dark font-bold text-[11px] uppercase tracking-wider cursor-pointer shrink-0"
                       >
                         Open Banking Settings
                       </button>
@@ -3802,7 +3802,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                 {invoiceMode === "create" || invoiceMode === "edit" ? (
                   <>
                     {/* Service Cost Pricing (Custom Price or Hourly Rate) */}
-                    <div className="bg-neutral-50/80 rounded-2xl p-4 border border-black/5 space-y-3.5">
+                    <div className="liquid-glass-surface rounded-2xl p-4 space-y-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="text-xs font-black uppercase tracking-widest text-black flex items-center gap-2">
                           <DollarSign size={14} /> Service Price
@@ -3811,10 +3811,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           <button
                             type="button"
                             onClick={() => setInvoicePricingMode("flat")}
-                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-none ${
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                               invoicePricingMode === "flat"
-                                ? "bg-white text-black shadow-sm"
-                                : "bg-transparent text-black/50 hover:text-black"
+                                ? "liquid-glass-btn-dark text-white"
+                                : "bg-transparent border border-transparent text-[#1A1830]/55 hover:text-[#1A1830] hover:bg-white/40"
                             }`}
                           >
                             Custom Price
@@ -3822,10 +3822,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                           <button
                             type="button"
                             onClick={() => setInvoicePricingMode("hourly")}
-                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer border-none ${
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                               invoicePricingMode === "hourly"
-                                ? "bg-white text-black shadow-sm"
-                                : "bg-transparent text-black/50 hover:text-black"
+                                ? "liquid-glass-btn-dark text-white"
+                                : "bg-transparent border border-transparent text-[#1A1830]/55 hover:text-[#1A1830] hover:bg-white/40"
                             }`}
                           >
                             Hourly Rate
@@ -3844,7 +3844,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               value={invoiceServiceLabel}
                               onChange={(e) => setInvoiceServiceLabel(e.target.value)}
                               placeholder={invoiceModalBooking.serviceName || "Service completed"}
-                              className="w-full text-sm font-semibold px-3 py-2 bg-white border border-black/10 rounded-xl text-black focus:outline-none focus:border-black"
+                              className="w-full text-sm font-semibold px-3 py-2 liquid-glass-input rounded-xl text-[#1A1830]"
                             />
                           </div>
                           <div>
@@ -3863,7 +3863,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   setInvoiceCustomPrice(raw === "" ? 0 : Math.max(0, parseFloat(raw) || 0));
                                 }}
                                 placeholder="0.00"
-                                className="w-full text-sm font-bold pl-7 pr-3 py-2 bg-white border border-black/10 rounded-xl text-black focus:outline-none focus:border-black tabular-nums"
+                                className="w-full text-sm font-bold pl-7 pr-3 py-2 liquid-glass-input rounded-xl text-[#1A1830] tabular-nums"
                               />
                             </div>
                           </div>
@@ -3884,7 +3884,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 const raw = e.target.value;
                                 setInvoiceHours(raw === "" ? 0 : Math.max(0, parseFloat(raw) || 0));
                               }}
-                              className="w-full text-sm font-bold px-3 py-2 bg-white border border-black/10 rounded-xl text-black focus:outline-none focus:border-black tabular-nums"
+                              className="w-full text-sm font-bold px-3 py-2 liquid-glass-input rounded-xl text-[#1A1830] tabular-nums"
                             />
                           </div>
                           <div>
@@ -3902,7 +3902,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   const raw = e.target.value;
                                   setInvoiceHourlyRate(raw === "" ? 0 : Math.max(0, parseFloat(raw) || 0));
                                 }}
-                                className="w-full text-sm font-bold pl-7 pr-3 py-2 bg-white border border-black/10 rounded-xl text-black focus:outline-none focus:border-black tabular-nums"
+                                className="w-full text-sm font-bold pl-7 pr-3 py-2 liquid-glass-input rounded-xl text-[#1A1830] tabular-nums"
                               />
                             </div>
                           </div>
@@ -3918,7 +3918,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             type="date"
                             value={invoiceDueDate}
                             onChange={(e) => setInvoiceDueDate(e.target.value)}
-                            className="w-full text-xs font-bold px-3 py-2 bg-white border border-black/10 rounded-xl text-black focus:outline-none focus:border-black"
+                            className="w-full text-xs font-bold px-3 py-2 liquid-glass-input rounded-xl text-[#1A1830]"
                           />
                         </div>
                         <div className="flex items-end justify-between text-xs pb-2">
@@ -3940,7 +3940,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       </div>
 
                       {invoiceItems.length > 0 && (
-                        <div className="divide-y divide-black/5 border border-black/5 rounded-2xl overflow-hidden bg-white">
+                        <div className="divide-y divide-black/5 rounded-2xl overflow-hidden liquid-glass-surface">
                           {invoiceItems.map((item) => (
                             <div key={item.id} className="p-3 flex items-center justify-between text-xs">
                               <div className="flex-1 pr-3">
@@ -3964,13 +3964,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         </div>
                       )}
 
-                      <div className="p-3 bg-neutral-50 rounded-2xl border border-black/5 flex flex-col sm:flex-row gap-2 items-center">
+                      <div className="p-3 liquid-glass-surface rounded-2xl flex flex-col sm:flex-row gap-2 items-center">
                         <input
                           type="text"
                           placeholder="Part / Material description (e.g. Copper valve, Filter)"
                           value={newItemDesc}
                           onChange={(e) => setNewItemDesc(e.target.value)}
-                          className="w-full sm:flex-1 text-xs px-3 py-2 bg-white border border-black/10 rounded-xl font-medium"
+                          className="w-full sm:flex-1 text-xs px-3 py-2 liquid-glass-input rounded-xl font-medium"
                         />
                         <div className="flex w-full sm:w-auto items-center gap-2">
                           <input
@@ -3980,7 +3980,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             placeholder="Qty"
                             value={newItemQty}
                             onChange={(e) => setNewItemQty(Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-16 text-xs text-center px-2 py-2 bg-white border border-black/10 rounded-xl font-bold"
+                            className="w-16 text-xs text-center px-2 py-2 liquid-glass-input rounded-xl font-bold"
                           />
                           <input
                             type="number"
@@ -3989,13 +3989,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             placeholder="Price (R)"
                             value={newItemPrice || ""}
                             onChange={(e) => setNewItemPrice(Math.max(0, parseFloat(e.target.value) || 0))}
-                            className="w-24 text-xs px-2 py-2 bg-white border border-black/10 rounded-xl font-bold"
+                            className="w-24 text-xs px-2 py-2 liquid-glass-input rounded-xl font-bold"
                           />
                           <button
                             type="button"
                             onClick={handleAddItemToInvoice}
                             disabled={!newItemDesc.trim() || newItemPrice <= 0}
-                            className="px-3 py-2 bg-black text-white hover:bg-neutral-800 disabled:opacity-30 disabled:pointer-events-none rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 transition-all cursor-pointer"
+                            className="px-3 py-2 liquid-glass-btn-dark disabled:opacity-40 disabled:pointer-events-none rounded-xl text-xs font-bold uppercase tracking-wider flex items-center gap-1 shrink-0 transition-all cursor-pointer"
                           >
                             <Plus size={13} /> Add
                           </button>
@@ -4004,7 +4004,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     </div>
 
                     {/* Tax / VAT Selector */}
-                    <div className="bg-neutral-50/80 rounded-2xl p-3.5 border border-black/5 flex flex-wrap items-center justify-between gap-3">
+                    <div className="liquid-glass-surface rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
                       <span className="text-[11px] font-bold text-black/60 uppercase tracking-wider">
                         VAT / Service Tax (%)
                       </span>
@@ -4016,8 +4016,8 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             onClick={() => setInvoiceTaxRate(pct)}
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                               Math.abs(invoiceTaxRate - pct) < 0.01
-                                ? "bg-black text-white border-black"
-                                : "bg-white text-black/65 border-black/10 hover:border-black/30"
+                                ? "liquid-glass-btn-dark"
+                                : "liquid-glass-btn text-[#1A1830]/70"
                             }`}
                           >
                             {pct === 0 ? "No Tax (0%)" : "15% VAT"}
@@ -4034,7 +4034,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               const pct = Math.min(35, Math.max(0, parseFloat(e.target.value) || 0));
                               setInvoiceTaxRate(pct);
                             }}
-                            className="w-full text-xs font-bold pl-2.5 pr-6 py-1.5 bg-white border border-black/10 rounded-lg text-black tabular-nums"
+                            className="w-full text-xs font-bold pl-2.5 pr-6 py-1.5 liquid-glass-input rounded-lg text-[#1A1830] tabular-nums"
                           />
                           <span className="absolute right-2 top-1.5 text-xs font-bold text-black/45">%</span>
                         </div>
@@ -4050,13 +4050,13 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         rows={2}
                         value={invoiceNotes}
                         onChange={(e) => setInvoiceNotes(e.target.value)}
-                        className="w-full text-xs p-3 bg-neutral-50 border border-black/10 rounded-xl font-medium"
+                        className="w-full text-xs p-3 liquid-glass-input rounded-xl font-medium text-[#1A1830]"
                         placeholder="Add notes, warranty info, or direct transfer instructions..."
                       />
                     </div>
 
                     {/* Financial Summary (100% Direct to Business) */}
-                    <div className="bg-neutral-100 rounded-2xl p-4 space-y-2 text-xs">
+                    <div className="liquid-glass-surface rounded-2xl p-4 space-y-2 text-xs">
                       <div className="flex justify-between text-black/60">
                         <span>
                           {invoicePricingMode === "flat"
@@ -4165,7 +4165,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
                       {/* Void Reason Stamp */}
                       {viewInv.status === "void" && (
-                        <div className="bg-gray-100 border border-black/10 rounded-2xl p-4 text-xs text-black/70">
+                        <div className="liquid-glass-surface rounded-2xl p-4 text-xs text-[#1A1830]/75">
                           <p className="font-bold text-black">Invoice Voided / Cancelled</p>
                           {viewInv.voidReason && <p className="mt-1">Reason: {viewInv.voidReason}</p>}
                         </div>
@@ -4183,7 +4183,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             </span>
                           </div>
 
-                          <div className="bg-white rounded-xl p-3 border border-blue-100 space-y-2">
+                          <div className="liquid-glass-surface rounded-xl p-3 border border-blue-200/70 space-y-2">
                             <div className="flex items-center justify-between">
                               <span className="font-bold text-black">{viewInv.proofOfPayment.fileName}</span>
                               {viewInv.proofOfPayment.fileDataUrl && (
@@ -4215,14 +4215,14 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 value={verifyNote}
                                 onChange={(e) => setVerifyNote(e.target.value)}
                                 placeholder="Optional verification note or reason..."
-                                className="w-full text-xs px-3 py-2 bg-white border border-blue-200 rounded-xl font-medium text-black"
+                                className="w-full text-xs px-3 py-2 liquid-glass-input border-blue-200/80 rounded-xl font-medium text-[#1A1830]"
                               />
                               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                                 <button
                                   type="button"
                                   disabled={isVerifyingPayment}
                                   onClick={() => void handleVerifyPaymentDecision("received")}
-                                  className="py-2.5 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none disabled:opacity-50"
+                                  className="py-2.5 px-3 rounded-xl liquid-glass-btn-success font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
                                 >
                                   Payment Received
                                 </button>
@@ -4230,7 +4230,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   type="button"
                                   disabled={isVerifyingPayment}
                                   onClick={() => void handleVerifyPaymentDecision("not_received")}
-                                  className="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none disabled:opacity-50"
+                                  className="py-2.5 px-3 rounded-xl liquid-glass-btn-danger-solid font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50"
                                 >
                                   Payment Not Received
                                 </button>
@@ -4238,7 +4238,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   type="button"
                                   disabled={isVerifyingPayment}
                                   onClick={() => void handleVerifyPaymentDecision("request_proof")}
-                                  className="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none disabled:opacity-50"
+                                  className="py-2.5 px-3 rounded-xl bg-amber-600/85 hover:bg-amber-600 backdrop-blur-md border border-amber-400/50 text-white shadow-sm font-bold text-[11px] uppercase tracking-wider cursor-pointer disabled:opacity-50 transition-all"
                                 >
                                   Request Additional Proof
                                 </button>
@@ -4265,7 +4265,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
                       {/* Payment Arrangement Panel */}
                       {(viewInv.paymentArrangement || canEditOrVoid) && viewInv.status !== "paid" && viewInv.status !== "void" && (
-                        <div className="bg-neutral-50 border border-black/10 rounded-2xl p-4 space-y-3 text-xs">
+                        <div className="liquid-glass-surface rounded-2xl p-4 space-y-3 text-xs">
                           <div className="flex items-center justify-between">
                             <h4 className="font-black uppercase tracking-wider text-black">Payment Arrangement</h4>
                             {viewInv.paymentArrangement?.status && (
@@ -4290,7 +4290,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               type="date"
                               value={arrangementDateInput}
                               onChange={(e) => setArrangementDateInput(e.target.value)}
-                              className="text-xs px-3 py-2 bg-white border border-black/10 rounded-xl font-semibold"
+                              className="text-xs px-3 py-2 liquid-glass-input rounded-xl font-semibold"
                             />
                             <input
                               type="number"
@@ -4299,7 +4299,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               value={arrangementAmountInput}
                               onChange={(e) => setArrangementAmountInput(e.target.value)}
                               placeholder="Agreed amount (R)"
-                              className="text-xs px-3 py-2 bg-white border border-black/10 rounded-xl font-semibold"
+                              className="text-xs px-3 py-2 liquid-glass-input rounded-xl font-semibold"
                             />
                           </div>
                           <input
@@ -4307,7 +4307,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             value={arrangementTermsInput}
                             onChange={(e) => setArrangementTermsInput(e.target.value)}
                             placeholder="Optional terms or message..."
-                            className="w-full text-xs px-3 py-2 bg-white border border-black/10 rounded-xl font-medium"
+                            className="w-full text-xs px-3 py-2 liquid-glass-input rounded-xl font-medium"
                           />
                           <label className="flex items-center gap-2 text-[11px] font-semibold text-black/75 cursor-pointer">
                             <input
@@ -4322,7 +4322,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                               type="button"
                               disabled={isProcessingArrangement}
                               onClick={() => void handleArrangementDecision(viewInv, "approve")}
-                              className="px-3.5 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-[11px] uppercase tracking-wider cursor-pointer border-none"
+                              className="px-3.5 py-2 rounded-xl liquid-glass-btn-dark font-bold text-[11px] uppercase tracking-wider cursor-pointer"
                             >
                               Approve Arrangement
                             </button>
@@ -4331,7 +4331,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 type="button"
                                 disabled={isProcessingArrangement}
                                 onClick={() => void handleArrangementDecision(viewInv, "decline")}
-                                className="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-[11px] uppercase tracking-wider cursor-pointer"
+                                className="px-3.5 py-2 rounded-xl liquid-glass-btn-danger font-bold text-[11px] uppercase tracking-wider cursor-pointer"
                               >
                                 Decline Request
                               </button>
@@ -4343,10 +4343,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       {/* Line items */}
                       <div className="space-y-2">
                         <h4 className="text-[10px] font-bold text-black/40 uppercase tracking-widest">Itemized Breakdown</h4>
-                        <div className="border border-black/5 rounded-2xl overflow-hidden divide-y divide-black/5 text-xs">
-                          <div className="p-3 flex justify-between bg-neutral-50/50">
+                        <div className="liquid-glass-surface rounded-2xl overflow-hidden divide-y divide-black/5 text-xs">
+                          <div className="p-3 flex justify-between bg-white/35">
                             <div>
-                              <p className="font-bold text-black">
+                              <p className="font-bold text-[#1A1830]">
                                 {viewInv.pricingMode === "flat"
                                   ? (viewInv.serviceChargeLabel || invoiceModalBooking.serviceName || "Service Charge")
                                   : "Professional Labor"}
@@ -4357,23 +4357,23 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                   : `${viewInv.hoursWorked} hrs @ ${formatZar(viewInv.hourlyRate)}/hr`}
                               </p>
                             </div>
-                            <span className="font-bold text-black">{formatZar(viewInv.laborTotal)}</span>
+                            <span className="font-bold text-[#1A1830]">{formatZar(viewInv.laborTotal)}</span>
                           </div>
 
                           {viewInv.items?.map((it) => (
-                            <div key={it.id} className="p-3 flex justify-between bg-white">
+                            <div key={it.id} className="p-3 flex justify-between bg-white/20">
                               <div>
-                                <p className="font-bold text-black">{it.description}</p>
+                                <p className="font-bold text-[#1A1830]">{it.description}</p>
                                 <p className="text-[11px] text-black/40">{it.quantity} × {formatZar(it.unitPrice)}</p>
                               </div>
-                              <span className="font-bold text-black">{formatZar(it.amount)}</span>
+                              <span className="font-bold text-[#1A1830]">{formatZar(it.amount)}</span>
                             </div>
                           ))}
                         </div>
                       </div>
 
                       {/* Summary box */}
-                      <div className="bg-neutral-50 rounded-2xl p-4 space-y-1.5 text-xs">
+                      <div className="liquid-glass-surface rounded-2xl p-4 space-y-1.5 text-xs">
                         <div className="flex justify-between text-black/60">
                           <span>Subtotal:</span>
                           <span className="font-bold text-black">{formatZar(viewInv.subtotal)}</span>
@@ -4389,7 +4389,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       </div>
 
                       {viewInv.notes && (
-                        <div className="p-3 bg-neutral-50 rounded-xl text-xs text-black/60 border border-black/5">
+                        <div className="p-3 liquid-glass-surface rounded-xl text-xs text-[#1A1830]/70">
                           <span className="font-bold text-black block mb-0.5">Notes:</span>
                           {viewInv.notes}
                         </div>
@@ -4423,21 +4423,21 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                                 value={voidReasonInput}
                                 onChange={(e) => setVoidReasonInput(e.target.value)}
                                 placeholder="Reason for voiding this invoice (required)..."
-                                className="w-full text-xs px-3 py-2 bg-white border border-red-200 rounded-xl text-black"
+                                className="w-full text-xs px-3 py-2 liquid-glass-input border-red-200/80 rounded-xl text-[#1A1830]"
                               />
                               <div className="flex gap-2">
                                 <button
                                   type="button"
                                   disabled={isVoidingInvoice}
                                   onClick={() => void handleVoidInvoice()}
-                                  className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] uppercase cursor-pointer border-none"
+                                  className="px-3.5 py-2 rounded-xl liquid-glass-btn-danger-solid font-bold text-[11px] uppercase cursor-pointer"
                                 >
                                   {isVoidingInvoice ? "Voiding..." : "Confirm Void"}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setShowVoidForm(false)}
-                                  className="px-3.5 py-2 rounded-xl bg-white text-black/70 border border-black/10 font-bold text-[11px] uppercase cursor-pointer"
+                                  className="px-3.5 py-2 rounded-xl liquid-glass-btn text-[#1A1830]/75 font-bold text-[11px] uppercase cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -4448,7 +4448,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       )}
 
                       {showAuditTrail && viewInv.auditTrail && viewInv.auditTrail.length > 0 && (
-                        <div className="bg-neutral-50 rounded-2xl p-3 border border-black/5 space-y-1.5 text-[11px]">
+                        <div className="liquid-glass-surface rounded-2xl p-3 space-y-1.5 text-[11px]">
                           {viewInv.auditTrail.map((entry, idx) => (
                             <div key={idx} className="flex justify-between gap-2 text-black/70">
                               <span>
@@ -4467,14 +4467,14 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
               </div>
 
               {/* Modal Footer */}
-              <div className="p-5 border-t border-black/5 bg-neutral-50 flex flex-wrap items-center justify-between gap-2">
+              <div className="p-5 border-t border-black/5 bg-white/40 backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setInvoiceModalBooking(null);
                     setInvoiceModalRecord(null);
                   }}
-                  className="px-5 py-2.5 rounded-xl border border-black/10 text-xs font-bold text-black/70 hover:bg-neutral-100 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl liquid-glass-btn text-xs font-bold text-[#1A1830]/80 cursor-pointer"
                 >
                   Close
                 </button>
@@ -4484,7 +4484,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                     type="button"
                     disabled={isSendingInvoice || effectiveTotal <= 0}
                     onClick={() => void handleSaveOrSendInvoice()}
-                    className="px-6 py-2.5 rounded-xl bg-black hover:bg-neutral-800 disabled:opacity-40 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg transition-all cursor-pointer"
+                    className="px-6 py-2.5 rounded-xl liquid-glass-btn-dark disabled:opacity-40 font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                   >
                     {isSendingInvoice ? (
                       <>
@@ -4509,7 +4509,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                         <button
                           type="button"
                           onClick={() => openEditInvoiceModal(viewInv, invoiceModalBooking)}
-                          className="px-4 py-2.5 rounded-xl border border-black/15 bg-white hover:bg-neutral-100 text-black font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                          className="px-4 py-2.5 rounded-xl liquid-glass-btn font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                         >
                           <Edit3 size={13} /> Edit Invoice
                         </button>
@@ -4529,7 +4529,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                             serviceName: invoiceModalBooking.serviceName
                           })
                         }
-                        className="px-5 py-2.5 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="px-5 py-2.5 rounded-xl liquid-glass-btn-dark font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                       >
                         <Download size={13} /> Download PDF
                       </button>

@@ -370,10 +370,12 @@ export default function PaymentSuccessPage({
     null;
 
   return (
-    <div className="min-h-screen bg-white text-[#1A1830] font-sans flex flex-col justify-between relative overflow-hidden">
+    <div className="min-h-screen bg-[#F3F1FA] text-[#1A1830] font-sans flex flex-col justify-between relative isolate overflow-hidden">
       {/* Subtle ambient background accents preserving UrbanDash aesthetic */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[380px] rounded-full bg-gradient-to-tr from-[#6450FF]/10 via-[#8C78FF]/10 to-emerald-400/10 blur-3xl" />
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <div className="absolute -top-32 -left-24 w-[34rem] h-[34rem] rounded-full bg-[#6450FF]/20 blur-[110px]" />
+        <div className="absolute top-[18%] -right-28 w-[32rem] h-[32rem] rounded-full bg-[#8C78FF]/22 blur-[120px]" />
+        <div className="absolute bottom-[-8rem] left-[28%] w-[36rem] h-[36rem] rounded-full bg-[#A596FF]/24 blur-[120px]" />
       </div>
 
       {/* Floating Top Navbar */}
@@ -397,7 +399,7 @@ export default function PaymentSuccessPage({
 
           <div className="flex items-center gap-2.5">
             {firebaseUser && (
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/[0.04] border border-black/8 text-xs font-semibold text-black/75">
+              <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full liquid-glass-surface text-xs font-semibold text-[#1A1830]/75">
                 <span className="max-w-[180px] truncate">{firebaseUser.email}</span>
               </div>
             )}
@@ -418,7 +420,7 @@ export default function PaymentSuccessPage({
           initial={{ opacity: 0, y: 20, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
-          className="w-full max-w-lg bg-white/90 backdrop-blur-xl rounded-[2.5rem] p-8 sm:p-10 border border-black/8 shadow-[0_45px_120px_-20px_rgba(0,0,0,0.14),0_0_0_1px_rgba(255,255,255,0.6)]"
+          className="w-full max-w-lg liquid-glass-premium rounded-[2.5rem] p-8 sm:p-10"
         >
           {/* STATE 1: AUTH LOADING */}
           {verificationState === "auth-loading" && (
@@ -470,7 +472,7 @@ export default function PaymentSuccessPage({
                   type="button"
                   onClick={handleGoogleSignIn}
                   disabled={isSigningIn}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-black hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2.5 shadow-[0_10px_30px_rgba(0,0,0,0.12)] transition-all cursor-pointer border-none disabled:opacity-60"
+                  className="w-full py-3.5 px-5 rounded-2xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
                 >
                   <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
                     <GoogleIcon className="w-3.5 h-3.5" />
@@ -507,7 +509,7 @@ export default function PaymentSuccessPage({
                   {statusMessage}
                 </p>
               </div>
-              <div className="p-4 rounded-2xl bg-black/[0.02] border border-black/5 flex items-center justify-center gap-2 text-xs text-black/55 font-medium">
+              <div className="p-4 rounded-2xl liquid-glass-surface flex items-center justify-center gap-2 text-xs text-[#1A1830]/60 font-medium">
                 <Shield size={14} className="text-emerald-600 shrink-0" />
                 <span>Verifying securely for {firebaseUser?.email}</span>
               </div>
@@ -533,7 +535,7 @@ export default function PaymentSuccessPage({
                 </p>
               </div>
 
-              <div className="p-5 bg-neutral-50 border border-black/8 rounded-2xl text-left text-xs space-y-3">
+              <div className="p-5 liquid-glass-surface rounded-2xl text-left text-xs space-y-3">
                 <div className="flex justify-between items-center border-b border-black/5 pb-2.5 gap-3">
                   <span className="text-black/50 font-medium">Provider Account</span>
                   <span className="font-bold text-[#0A0A0A] truncate text-right">
@@ -566,7 +568,7 @@ export default function PaymentSuccessPage({
                 <Button
                   type="button"
                   onClick={handleDashboardNavigation}
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors border-none shadow-[0_10px_30px_rgba(0,0,0,0.12)] cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest cursor-pointer flex items-center justify-center gap-2"
                 >
                   <span>Return to Provider Dashboard</span>
                   <ArrowRight size={14} />
@@ -602,7 +604,7 @@ export default function PaymentSuccessPage({
                 </p>
               </div>
 
-              <div className="p-4 bg-black/[0.02] border border-black/8 rounded-2xl text-left text-xs space-y-2">
+              <div className="p-4 liquid-glass-surface rounded-2xl text-left text-xs space-y-2">
                 <div className="flex justify-between items-center">
                   <span className="text-black/50 font-medium">Account</span>
                   <span className="font-bold text-black truncate max-w-[200px]">{firebaseUser?.email}</span>
@@ -628,7 +630,7 @@ export default function PaymentSuccessPage({
                       void verifyPaymentWithBackend(firebaseUser);
                     }
                   }}
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors border-none shadow-[0_10px_30px_rgba(0,0,0,0.1)] cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest cursor-pointer flex items-center justify-center gap-2"
                 >
                   <RefreshCw size={14} />
                   <span>Check Verification Status</span>
@@ -638,7 +640,7 @@ export default function PaymentSuccessPage({
                   href={BUSINESS_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full rounded-2xl bg-black/[0.04] hover:bg-black/[0.08] border border-black/10 h-11 text-xs font-bold uppercase tracking-widest text-black transition-colors flex items-center justify-center gap-2 no-underline"
+                  className="w-full rounded-2xl liquid-glass-btn h-11 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 no-underline"
                 >
                   <CreditCard size={14} />
                   <span>Complete Checkout on Whop</span>
@@ -659,7 +661,7 @@ export default function PaymentSuccessPage({
           {/* STATE 6: CANCELLED */}
           {verificationState === "cancelled" && (
             <div className="text-center space-y-6">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto border border-black/10">
+              <div className="w-16 h-16 liquid-glass-surface rounded-full flex items-center justify-center mx-auto">
                 <XCircle className="text-black/70 stroke-[2.2px]" size={28} />
               </div>
 
@@ -680,7 +682,7 @@ export default function PaymentSuccessPage({
                   href={BUSINESS_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors shadow-[0_10px_30px_rgba(0,0,0,0.1)] flex items-center justify-center gap-2 no-underline"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 no-underline"
                 >
                   <CreditCard size={14} />
                   <span>Resume Whop Checkout</span>
@@ -722,7 +724,7 @@ export default function PaymentSuccessPage({
                   href={BUSINESS_CHECKOUT_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors shadow-[0_10px_30px_rgba(0,0,0,0.1)] flex items-center justify-center gap-2 no-underline"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 no-underline"
                 >
                   <CreditCard size={14} />
                   <span>Try Checkout Again</span>

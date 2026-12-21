@@ -4719,7 +4719,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
         <div className="w-full flex items-center gap-2 md:gap-4 relative">
           <form 
             onSubmit={handleSearchSubmit}
-            className="flex h-12 md:h-16 flex-1 items-center gap-2 md:gap-3 rounded-full px-4 md:px-6 py-2 focus-within:border-black/20 focus-within:bg-white transition-all duration-300 liquid-glass-premium liquid-glass-hover shadow-lg"
+            className="flex h-12 md:h-16 flex-1 items-center gap-2 md:gap-3 rounded-full px-4 md:px-6 py-2 focus-within:border-white/95 focus-within:bg-white/75 transition-all duration-300 liquid-glass-premium liquid-glass-hover shadow-lg"
           >
             <button 
               type="submit" 
@@ -4782,14 +4782,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
         {/* Live Problem-to-Service Match Preview */}
         {showProblemSuggestions && problemSearchResult?.recognized && problemSearchResult.primaryCategory && (
-          <div className="w-full mt-2 bg-white/95 backdrop-blur-xl border border-black/10 rounded-3xl shadow-2xl overflow-y-auto max-h-64 p-2 flex flex-col gap-1 text-left">
+          <div className="w-full mt-2 liquid-glass-dropdown rounded-3xl overflow-y-auto max-h-64 p-2 flex flex-col gap-1 text-left">
             <div className="px-3 py-1 text-[9px] font-black text-black/45 uppercase tracking-widest border-b border-black/5">
               Matched Service Trade
             </div>
             <button
               type="button"
               onMouseDown={() => void handleSearchMatch(searchVal)}
-              className="w-full text-left p-2.5 rounded-2xl flex items-start gap-2.5 text-xs hover:bg-black hover:text-white transition-colors duration-150 group border-none bg-transparent cursor-pointer text-black"
+              className="w-full text-left p-2.5 rounded-2xl flex items-start gap-2.5 text-xs hover:bg-[#1A1830]/85 hover:text-white transition-colors duration-150 group border-none bg-transparent cursor-pointer text-[#1A1830]"
             >
               <Wrench size={14} className="text-black shrink-0 mt-0.5 group-hover:text-white transition-colors" />
               <div className="min-w-0 flex-1">
@@ -4825,7 +4825,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
         {/* Draggable Pin Refinement Confirmation Pill */}
         {(isResolvingPin || pendingPinLocation) && (
-          <div className="w-full mt-2 px-4 py-2.5 bg-white/95 backdrop-blur-xl border border-black/10 rounded-2xl shadow-xl flex flex-wrap items-center justify-between gap-2 text-left">
+          <div className="w-full mt-2 px-4 py-2.5 liquid-glass-dropdown rounded-2xl flex flex-wrap items-center justify-between gap-2 text-left">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="w-7 h-7 rounded-full bg-[#7C3AED]/10 text-[#7C3AED] flex items-center justify-center shrink-0">
                 <MapPin size={14} />
@@ -4835,7 +4835,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   {isResolvingPin ? "Resolving Pinned Address..." : "Confirm Dropped Pin Location"}
                 </div>
                 {pendingPinLocation && (
-                  <div className="text-xs font-bold text-black truncate">
+                  <div className="text-xs font-bold text-[#1A1830] truncate">
                     {pendingPinLocation.address}{" "}
                     <span className="text-[10px] font-mono text-black/45">
                       ({pendingPinLocation.lat.toFixed(5)}, {pendingPinLocation.lng.toFixed(5)})
@@ -4849,14 +4849,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 <button
                   type="button"
                   onClick={() => setPendingPinLocation(null)}
-                  className="px-3 py-1.5 rounded-xl bg-black/5 hover:bg-black/10 text-black text-[10px] font-bold uppercase tracking-wider cursor-pointer border-none"
+                  className="px-3 py-1.5 rounded-xl liquid-glass-btn text-[#1A1830] text-[10px] font-bold uppercase tracking-wider cursor-pointer"
                 >
                   Reset
                 </button>
                 <button
                   type="button"
                   onClick={handleConfirmPendingPin}
-                  className="px-3 py-1.5 rounded-xl bg-black hover:bg-neutral-800 text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer border-none flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-xl liquid-glass-btn-dark text-[10px] font-bold uppercase tracking-wider cursor-pointer flex items-center gap-1"
                 >
                   <Check size={12} /> Confirm Location
                 </button>
@@ -4919,9 +4919,9 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           whileHover={{ scale: 1.015, y: -2 }}
                           whileTap={{ scale: 0.98 }}
                           transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                          className="flex items-start gap-4 p-4 rounded-3xl border border-black/5 bg-gray-50/50 hover:bg-black hover:text-white hover:border-black/0 hover:shadow-lg transition-all duration-150 cursor-pointer group"
+                          className="flex items-start gap-4 p-4 rounded-3xl liquid-glass-surface hover:bg-[#1A1830]/85 hover:text-white hover:border-white/25 hover:shadow-lg transition-all duration-150 cursor-pointer group"
                         >
-                          <div className="w-10 h-10 rounded-2xl bg-black text-white flex items-center justify-center transition-transform group-hover:scale-110 group-hover:bg-white group-hover:text-black shrink-0 shadow-[0_4px_12px_rgba(0,0,0,0.05)]">
+                          <div className="w-10 h-10 rounded-2xl liquid-glass-btn-dark flex items-center justify-center transition-transform group-hover:scale-110 group-hover:bg-white/95 group-hover:text-[#1A1830] shrink-0">
                             <IconComponent size={18} />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -4964,7 +4964,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         whileHover={{ scale: 1.015, y: -1 }}
                         whileTap={{ scale: 0.98 }}
                         transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                        className="w-full text-left p-4 rounded-2xl border border-black/5 bg-gray-50/50 hover:bg-black hover:text-white hover:border-black/0 transition-all duration-150 font-bold text-sm tracking-tight flex items-center justify-between cursor-pointer"
+                        className="w-full text-left p-4 rounded-2xl liquid-glass-surface hover:bg-[#1A1830]/85 hover:text-white hover:border-white/25 transition-all duration-150 font-bold text-sm tracking-tight flex items-center justify-between cursor-pointer text-[#1A1830]"
                       >
                         {srv}
                         <ArrowRight size={14} className="opacity-40" />
@@ -5005,7 +5005,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                   <div className="flex-1 overflow-y-auto pr-1 space-y-3.5 scrollbar-thin">
                     {filteredProviders.length === 0 && (
-                      <div className="p-5 rounded-3xl border border-black/5 bg-gray-50/70 text-center space-y-2">
+                      <div className="p-5 rounded-3xl liquid-glass-surface text-center space-y-2">
                         <MapPin size={22} className="mx-auto text-black/30" />
                         <p className="text-xs font-bold text-black/75">
                           No registered {selectedCategory.name.toLowerCase()} providers within service range of {userLocation.suburb || userLocation.city || userLocation.name}.
@@ -5025,12 +5025,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         whileHover={{ scale: 1.015, y: -2 }}
                         whileTap={{ scale: 0.985 }}
                         transition={{ type: "spring", stiffness: 450, damping: 28 }}
-                        className={`p-4 rounded-3xl border shadow-sm hover:shadow-md transition-all duration-150 cursor-pointer flex flex-col gap-3 group relative ${
+                        className={`p-4 rounded-3xl transition-all duration-150 cursor-pointer flex flex-col gap-3 group relative ${
                           p.isOffline 
-                            ? "border-stone-200 bg-stone-50/40 opacity-70 hover:opacity-100" 
+                            ? "liquid-glass-surface border border-stone-200/70 opacity-70 hover:opacity-100" 
                             : p.isBusy 
-                              ? "border-amber-200/50 bg-amber-50/5 hover:border-amber-300" 
-                              : "border-black/5 bg-white hover:border-black/15"
+                              ? "liquid-glass-surface border border-amber-300/60 hover:border-amber-400/80" 
+                              : "liquid-glass-surface hover:bg-white/75 hover:border-white/95 hover:shadow-md"
                         }`}
                       >
                         <div className="flex gap-3.5 items-start justify-between">
@@ -5150,7 +5150,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   </div>
 
                   <form onSubmit={processBooking} className="flex-1 overflow-y-auto pr-1 space-y-4 pb-2">
-                    <div className="p-3 bg-gray-50 border border-black/5 rounded-2xl space-y-2.5">
+                    <div className="p-3 liquid-glass-surface rounded-2xl space-y-2.5">
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="text-[10px] font-black uppercase text-black/40 tracking-wider">Service Selected</div>
@@ -5214,7 +5214,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           {nearest ? (
                             <div className="border-t border-amber-200/50 pt-3 flex flex-col gap-2.5">
                               <p className="text-[10px] text-amber-700/85 font-semibold uppercase tracking-wider">Nearest Available Provider</p>
-                              <div className="p-3 bg-white rounded-xl border border-black/5 flex items-center justify-between shadow-sm">
+                              <div className="p-3 liquid-glass-surface rounded-xl flex items-center justify-between">
                                 <div>
                                   <div className="text-xs font-bold text-black">{nearest.provider.name}</div>
                                   <div className="text-[10px] text-black/55 font-medium mt-0.5 flex items-center gap-1.5 tabular-nums">
@@ -5244,7 +5244,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   setSelectedProvider(nearest.provider);
                                   centerOnCoord(nearest.provider.lat, nearest.provider.lng);
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-black text-white hover:bg-neutral-800 font-extrabold text-[10px] uppercase tracking-widest transition-colors cursor-pointer shadow-sm border-none"
+                                className="w-full py-2.5 rounded-xl liquid-glass-btn-dark font-extrabold text-[10px] uppercase tracking-widest cursor-pointer"
                               >
                                 Switch to {nearest.provider.name} & Confirm Book
                               </button>
@@ -5277,7 +5277,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           {nearest ? (
                             <div className="border-t border-stone-200/50 pt-3 flex flex-col gap-2.5">
                               <p className="text-[10px] text-stone-600/85 font-semibold uppercase tracking-wider">Nearest Available Provider</p>
-                              <div className="p-3 bg-white rounded-xl border border-black/5 flex items-center justify-between shadow-sm">
+                              <div className="p-3 liquid-glass-surface rounded-xl flex items-center justify-between">
                                 <div>
                                   <div className="text-xs font-bold text-black">{nearest.provider.name}</div>
                                   <div className="text-[10px] text-black/55 font-medium mt-0.5 flex items-center gap-1.5 tabular-nums">
@@ -5307,7 +5307,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   setSelectedProvider(nearest.provider);
                                   centerOnCoord(nearest.provider.lat, nearest.provider.lng);
                                 }}
-                                className="w-full py-2.5 rounded-xl bg-black text-white hover:bg-neutral-800 font-extrabold text-[10px] uppercase tracking-widest transition-colors cursor-pointer shadow-sm border-none"
+                                className="w-full py-2.5 rounded-xl liquid-glass-btn-dark font-extrabold text-[10px] uppercase tracking-widest cursor-pointer"
                               >
                                 Switch to {nearest.provider.name} & Confirm Book
                               </button>
@@ -5356,12 +5356,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   setBookingTime(formatTime24To12(nextCustom));
                                 }
                               }}
-                              className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
+                              className={`py-2 rounded-xl text-center text-[11px] font-black transition-all ${
                                 isDisabledDay
-                                  ? "border-black/5 bg-gray-100/70 text-black/30 cursor-not-allowed line-through"
+                                  ? "border border-black/5 bg-white/30 text-black/30 cursor-not-allowed line-through"
                                   : bookingDate === dateOpt
-                                    ? "bg-black text-white border-black cursor-pointer"
-                                    : "border-black/5 bg-gray-50/50 hover:bg-gray-100 cursor-pointer"
+                                    ? "liquid-glass-btn-dark cursor-pointer"
+                                    : "liquid-glass-btn text-[#1A1830] cursor-pointer"
                               }`}
                             >
                               {dateOpt.split(",")[0]}
@@ -5393,12 +5393,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 setBookingTime(timeOpt);
                                 setBookingError("");
                               }}
-                              className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors ${
+                              className={`py-2 rounded-xl text-center text-[11px] font-black transition-all ${
                                 slotPassed
-                                  ? "border-black/5 bg-gray-100/70 text-black/30 cursor-not-allowed line-through"
+                                  ? "border border-black/5 bg-white/30 text-black/30 cursor-not-allowed line-through"
                                   : isSelected
-                                    ? "bg-black text-white border-black cursor-pointer"
-                                    : "border-black/5 bg-gray-50/50 hover:bg-gray-100 cursor-pointer"
+                                    ? "liquid-glass-btn-dark cursor-pointer"
+                                    : "liquid-glass-btn text-[#1A1830] cursor-pointer"
                               }`}
                             >
                               {timeOpt}
@@ -5418,10 +5418,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             setCustomBookingTime24(initialCustom);
                             setBookingTime(formatTime24To12(initialCustom));
                           }}
-                          className={`py-2 rounded-xl text-center border text-[11px] font-black transition-colors cursor-pointer flex items-center justify-center gap-1 ${
+                          className={`py-2 rounded-xl text-center text-[11px] font-black transition-all cursor-pointer flex items-center justify-center gap-1 ${
                             useCustomBookingTime
-                              ? "bg-black text-white border-black"
-                              : "border-black/5 bg-gray-50/50 hover:bg-gray-100 text-black"
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-btn text-[#1A1830]"
                           }`}
                         >
                           <Clock size={11} />
@@ -5430,7 +5430,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       </div>
 
                       {useCustomBookingTime && (
-                        <div className="p-2.5 rounded-2xl bg-gray-50/80 border border-black/8 space-y-1.5">
+                        <div className="p-2.5 rounded-2xl liquid-glass-surface space-y-1.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-[11px] font-bold text-black/65">Pick custom time</span>
                             <input
@@ -5446,7 +5446,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 }
                                 setBookingError("");
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-white border border-black/15 text-xs font-black text-black focus:outline-none focus:border-black tabular-nums"
+                              className="px-3 py-1.5 rounded-xl liquid-glass-input text-xs font-black text-[#1A1830] tabular-nums"
                             />
                           </div>
                           {customBookingTime24 &&
@@ -5472,11 +5472,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             // Delay slightly to let clicks register on suggestions
                             setTimeout(() => setShowSuggestions(false), 200);
                           }}
-                          className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 text-black placeholder:text-black/30"
+                          className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830] placeholder:text-black/30"
                           placeholder="Type or select address..."
                         />
                         {showSuggestions && addressSuggestions.length > 0 && (
-                          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white/95 backdrop-blur-md border border-black/10 rounded-2xl shadow-2xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1 transition-all duration-200">
+                          <div className="absolute left-0 right-0 top-full mt-1.5 z-50 liquid-glass-dropdown rounded-2xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1 transition-all duration-200">
                             <div className="px-2 py-1 text-[9px] font-black text-black/40 uppercase tracking-wider border-b border-black/5 pb-1">Suggested Locations</div>
                             {addressSuggestions.map((option, idx) => {
                               const title = option.kind === "place" ? option.suggestion.mainText : option.place.name;
@@ -5487,7 +5487,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   key={key}
                                   type="button"
                                   onMouseDown={() => void handleSelectSuggestion(option)}
-                                  className="w-full text-left p-2 rounded-xl flex items-start gap-2 h-auto text-xs hover:bg-black hover:text-white transition-colors duration-200 group border-none bg-transparent cursor-pointer"
+                                  className="w-full text-left p-2 rounded-xl flex items-start gap-2 h-auto text-xs hover:bg-[#1A1830]/85 hover:text-white transition-colors duration-200 group border-none bg-transparent cursor-pointer text-[#1A1830]"
                                 >
                                   <MapPin size={14} className="text-black shrink-0 mt-0.5 group-hover:text-white transition-colors" />
                                   <div className="min-w-0">
@@ -5513,7 +5513,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           if (bookingError) setBookingError("");
                         }}
                         placeholder="+27 82 555 1234"
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830]"
                       />
                     </div>
 
@@ -5526,7 +5526,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           if (bookingError) setBookingError("");
                         }}
                         placeholder="e.g. Please bring extra 10mm pipe extension"
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 h-16 resize-none"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830] h-16 resize-none"
                       />
                     </div>
 
@@ -5596,14 +5596,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 <button
                                   type="button"
                                   onClick={() => void openClientInvoiceModal(matchedBooking)}
-                                  className="px-3 py-2 rounded-xl bg-white border border-red-200 text-red-900 hover:bg-red-100 text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                                  className="px-3 py-2 rounded-xl liquid-glass-btn-danger text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
                                 >
                                   <Receipt size={12} /> View Invoice
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => void openClientInvoiceModal(matchedBooking, "proof")}
-                                  className="px-3 py-2 rounded-xl bg-black text-white hover:bg-neutral-800 text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                                  className="px-3 py-2 rounded-xl liquid-glass-btn-dark text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
                                 >
                                   <Upload size={12} /> Upload Proof of Payment
                                 </button>
@@ -5620,7 +5620,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   customerBookings.find((b) => b.providerId === selectedProvider.id)?.id
                               );
                             }}
-                            className="px-3 py-2 rounded-xl bg-white border border-black/15 text-black hover:bg-neutral-100 text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
+                            className="px-3 py-2 rounded-xl liquid-glass-btn text-[#1A1830] text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5"
                           >
                             <MessageSquare size={12} /> Contact Business
                           </button>
@@ -5642,12 +5642,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         isCheckingEligibility ||
                         Boolean(bookingEligibility && !bookingEligibility.allowed)
                       }
-                      className={`w-full py-5 rounded-full text-xs font-bold uppercase tracking-widest transition-all mt-2 cursor-pointer shadow-md ${
+                      className={`w-full py-5 rounded-full text-xs font-bold uppercase tracking-widest transition-all mt-2 cursor-pointer ${
                         selectedProvider.isOffline ||
                         (selectedProvider.isBusy && bookingDate === upcomingBookingDates[0]) ||
                         Boolean(bookingEligibility && !bookingEligibility.allowed)
-                          ? "bg-gray-200 text-gray-400 cursor-not-allowed border-none hover:bg-gray-200"
-                          : "bg-black text-white hover:bg-black/95"
+                          ? "bg-white/40 backdrop-blur-md text-black/35 cursor-not-allowed border border-black/10 hover:bg-white/40"
+                          : "liquid-glass-btn-dark"
                       }`}
                     >
                       {selectedProvider.isOffline
@@ -5675,7 +5675,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     Your request has been sent to <span className="font-bold text-black">{selectedProvider.name}</span>. They will review and accept shortly.
                   </p>
 
-                  <div className="w-full bg-gray-50 rounded-2xl p-4 border border-black/5 my-6 text-left space-y-2">
+                  <div className="w-full liquid-glass-surface rounded-2xl p-4 my-6 text-left space-y-2">
                     <div className="flex items-center justify-between text-xs font-medium">
                       <span className="text-black/50 font-bold">Service:</span>
                       <span className="font-extrabold">{selectedService}</span>
@@ -5711,7 +5711,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         setActiveTab("bookings");
                         setNewBookingSuccess(false);
                       }}
-                      className="w-full py-4 text-xs font-black uppercase tracking-widest rounded-full bg-black text-white cursor-pointer hover:bg-black/90 shadow-md transition-all"
+                      className="w-full py-4 text-xs font-black uppercase tracking-widest rounded-full liquid-glass-btn-dark cursor-pointer"
                     >
                       Track Live Status
                     </button>
@@ -5755,7 +5755,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <button
                         type="button"
                         onClick={() => setConfirmClearHistory(true)}
-                        className="px-2.5 py-1.5 rounded-xl border border-black/10 bg-white/80 hover:bg-red-50 hover:border-red-200 hover:text-red-700 text-[10px] font-bold uppercase tracking-wider text-black/60 cursor-pointer transition-colors"
+                        className="px-2.5 py-1.5 rounded-xl liquid-glass-btn hover:border-red-200 hover:text-red-700 text-[10px] font-bold uppercase tracking-wider text-[#1A1830]/65 cursor-pointer"
                       >
                         Clear History
                       </button>
@@ -5764,14 +5764,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <button
                           type="button"
                           onClick={handleClearBookingHistory}
-                          className="px-2.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider cursor-pointer border-none"
+                          className="px-2.5 py-1.5 rounded-xl liquid-glass-btn-danger-solid text-[10px] font-bold uppercase tracking-wider cursor-pointer"
                         >
                           Confirm
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmClearHistory(false)}
-                          className="px-2 py-1.5 rounded-xl border border-black/10 bg-white text-[10px] font-bold text-black/60 hover:text-black cursor-pointer"
+                          className="px-2 py-1.5 rounded-xl liquid-glass-btn text-[10px] font-bold text-[#1A1830]/65 hover:text-[#1A1830] cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -5787,7 +5787,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 {visibleCustomerBookings.map((b) => (
                   <div
                     key={b.id}
-                    className="p-4 rounded-3xl border border-black/5 bg-gray-50/50 flex flex-col gap-3"
+                    className="p-4 rounded-3xl liquid-glass-surface flex flex-col gap-3"
                   >
                     <div className="flex justify-between items-start">
                       <div>
@@ -5879,14 +5879,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         const inv = getEffectiveInvoice(b);
                         if (!inv) {
                           return b.status === "completed" ? (
-                            <div className="bg-neutral-100/70 rounded-xl p-2.5 text-[11px] font-medium text-black/50 text-center border border-black/5 mt-2">
+                            <div className="liquid-glass-surface rounded-xl p-2.5 text-[11px] font-medium text-black/50 text-center mt-2">
                               Awaiting finalized invoice from {b.providerName}.
                             </div>
                           ) : null;
                         }
                         const statusInfo = getInvoiceStatusDisplay(inv);
                         return (
-                          <div className="bg-white rounded-2xl p-3.5 border border-black/10 space-y-2.5 mt-2 shadow-sm">
+                          <div className="liquid-glass-surface rounded-2xl p-3.5 space-y-2.5 mt-2">
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-1.5 text-xs font-bold text-black tabular-nums">
                                 <Receipt size={14} />
@@ -5932,7 +5932,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 <button
                                   type="button"
                                   onClick={() => void openClientInvoiceModal(b)}
-                                  className="flex-1 py-2 px-3 rounded-xl text-center text-[11px] font-bold uppercase tracking-wider text-black bg-neutral-100 hover:bg-neutral-200 border border-black/10 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                                  className="flex-1 py-2 px-3 rounded-xl text-center text-[11px] font-bold uppercase tracking-wider text-[#1A1830] liquid-glass-btn cursor-pointer flex items-center justify-center gap-1.5"
                                 >
                                   <Receipt size={13} />
                                   {inv.status === "payment_submitted" ? "View Proof" : "View Invoice"}
@@ -5941,7 +5941,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 <button
                                   type="button"
                                   onClick={() => void openClientInvoiceModal(b, "proof")}
-                                  className="flex-1 py-2.5 px-3 rounded-xl text-center text-[11px] font-black uppercase tracking-wider text-white bg-black hover:bg-neutral-800 transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-md active:scale-[0.98]"
+                                  className="flex-1 py-2.5 px-3 rounded-xl text-center text-[11px] font-black uppercase tracking-wider liquid-glass-btn-dark cursor-pointer flex items-center justify-center gap-1.5"
                                 >
                                   <Upload size={13} /> I&apos;ve Made Payment
                                 </button>
@@ -5950,7 +5950,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 type="button"
                                 onClick={() => void handleDownloadCustomerInvoicePdf(inv, b)}
                                 title="Download PDF Invoice"
-                                className="py-2 px-2.5 rounded-xl border border-black/10 bg-white hover:bg-neutral-100 text-black cursor-pointer flex items-center justify-center transition-colors"
+                                className="py-2 px-2.5 rounded-xl liquid-glass-btn text-[#1A1830] cursor-pointer flex items-center justify-center"
                               >
                                 <Download size={14} />
                               </button>
@@ -5968,7 +5968,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         );
 
                         return isReviewed ? (
-                          <div className="bg-white border border-black/10 rounded-xl p-2.5 flex items-center justify-between mt-2">
+                          <div className="liquid-glass-surface rounded-xl p-2.5 flex items-center justify-between mt-2">
                             <span className="text-[11px] font-semibold text-black/65">
                               Your review
                             </span>
@@ -5989,7 +5989,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <button
                             type="button"
                             onClick={() => setReviewBookingTarget(b)}
-                            className="w-full mt-2 py-2.5 px-4 rounded-xl text-center text-xs font-bold text-black bg-yellow-50 hover:bg-yellow-100/80 border border-yellow-200 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                            className="w-full mt-2 py-2.5 px-4 rounded-xl text-center text-xs font-bold text-[#1A1830] bg-yellow-50/70 hover:bg-yellow-100/80 backdrop-blur-md border border-yellow-300/60 transition-colors cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
                           >
                             <Star size={13} className="fill-yellow-400 text-yellow-500" /> Leave a Review
                           </button>
@@ -6000,7 +6000,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         onClick={() => {
                           openBusinessConversation(b.providerId, b.providerName, b.id);
                         }}
-                        className="w-full mt-3 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-black bg-black/5 hover:bg-black/10 active:bg-black/15 border border-black/10 hover:border-black/20 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        className="w-full mt-3 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-[#1A1830] liquid-glass-btn cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <MessageSquare size={12} className="stroke-[3]" /> Message
                       </button>
@@ -6008,7 +6008,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       {b.status !== "completed" && b.status !== "cancelled" && b.status !== "declined" && (
                         <button
                           onClick={() => handleCancelBooking(b.id)}
-                          className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-red-600 bg-red-50 hover:bg-red-100/50 active:bg-red-100 border border-red-200/40 hover:border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest liquid-glass-btn-danger cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <X size={12} className="stroke-[3]" /> Cancel Booking
                         </button>
@@ -6018,7 +6018,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <button
                           type="button"
                           onClick={() => handleRemoveBookingFromHistory(b.id)}
-                          className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-black/55 bg-white/80 hover:bg-red-50 hover:text-red-700 border border-black/10 hover:border-red-200 transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                          className="w-full mt-2 py-2 px-4 rounded-xl text-center text-[10px] font-black uppercase tracking-widest text-[#1A1830]/60 liquid-glass-btn hover:text-red-700 hover:border-red-200 cursor-pointer flex items-center justify-center gap-1.5"
                         >
                           <X size={12} className="stroke-[3]" /> Remove from History
                         </button>
@@ -6056,7 +6056,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
               <div className="flex-1 overflow-y-auto pr-1 space-y-5 text-sm text-black/70 scrollbar-thin">
                 {/* CUSTOM LOCATION MANAGER */}
-                <div className="p-4 bg-white/50 border border-black/5 rounded-2xl flex flex-col gap-3">
+                <div className="p-4 liquid-glass-surface rounded-2xl flex flex-col gap-3">
                   <h3 className="font-extrabold text-black/60 flex items-center gap-1.5 text-xs uppercase tracking-wider">
                     <MapPin size={13} className="text-black" /> Saved Locations
                   </h3>
@@ -6066,10 +6066,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     {userLocations.map((loc) => (
                       <div 
                         key={loc.id} 
-                        className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                        className={`p-2.5 rounded-xl flex items-center justify-between gap-2 transition-all cursor-pointer ${
                           loc.id === activeLocationId
-                            ? "bg-black text-white border-black shadow-sm"
-                            : "bg-gray-50 text-black hover:bg-gray-100 border-black/5"
+                            ? "liquid-glass-btn-dark"
+                            : "liquid-glass-btn text-[#1A1830]"
                         }`}
                         onClick={() => {
                           setActiveLocationId(loc.id);
@@ -6106,7 +6106,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     type="button"
                     onClick={handleUseCurrentGpsLocation}
                     disabled={isLocatingGps}
-                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-black/5 hover:bg-black hover:text-white text-black font-bold text-[11px] transition-colors cursor-pointer border border-black/10 disabled:opacity-50"
+                    className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl liquid-glass-btn hover:bg-[#1A1830]/85 hover:text-white text-[#1A1830] font-bold text-[11px] cursor-pointer disabled:opacity-50"
                   >
                     <Navigation size={12} className={isLocatingGps ? "animate-pulse" : ""} />
                     <span>{isLocatingGps ? "Pinpointing GPS..." : "Pinpoint My Current GPS Location"}</span>
@@ -6140,7 +6140,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             setNewLocationLat(sub.lat.toString());
                             setNewLocationLng(sub.lng.toString());
                           }}
-                          className="px-2 py-0.5 rounded-full bg-gray-100 hover:bg-black hover:text-white transition-colors text-[9px] font-semibold text-black/60 cursor-pointer"
+                          className="px-2 py-0.5 rounded-full liquid-glass-btn hover:bg-[#1A1830]/85 hover:text-white text-[9px] font-semibold text-[#1A1830]/70 cursor-pointer"
                         >
                           +{sub.name}
                         </button>
@@ -6154,7 +6154,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           placeholder="Label (e.g. Work)"
                           value={newLocationName}
                           onChange={(e) => setNewLocationName(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 bg-gray-50 border border-black/5 rounded-xl focus:bg-white focus:outline-none focus:border-black/20 text-black font-semibold"
+                          className="w-full text-xs px-2.5 py-1.5 liquid-glass-input rounded-xl text-[#1A1830] font-semibold"
                         />
                         <div className="relative">
                           <input
@@ -6167,10 +6167,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               // Delay slightly to let clicks register
                               setTimeout(() => setShowCustomSuggestions(false), 200);
                             }}
-                            className="w-full text-xs px-2.5 py-1.5 bg-gray-50 border border-black/5 rounded-xl focus:bg-white focus:outline-none focus:border-black/20 text-black font-medium"
+                            className="w-full text-xs px-2.5 py-1.5 liquid-glass-input rounded-xl text-[#1A1830] font-medium"
                           />
                           {showCustomSuggestions && customLocationSuggestions.length > 0 && (
-                            <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-black/10 rounded-xl shadow-lg overflow-y-auto max-h-36 p-1 flex flex-col gap-1 transition-all duration-200">
+                            <div className="absolute left-0 right-0 top-full mt-1 z-50 liquid-glass-dropdown rounded-xl overflow-y-auto max-h-36 p-1 flex flex-col gap-1 transition-all duration-200">
                               {customLocationSuggestions.map((option, idx) => {
                                 const title = option.kind === "place" ? option.suggestion.mainText : option.place.name;
                                 const sub = option.kind === "place" ? option.suggestion.secondaryText : option.place.address;
@@ -6180,7 +6180,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                     key={key}
                                     type="button"
                                     onMouseDown={() => void handleSelectCustomSuggestion(option)}
-                                    className="w-full text-left p-1.5 rounded-lg flex items-start gap-1.5 h-auto text-[10px] hover:bg-black hover:text-white transition-colors border-none bg-transparent cursor-pointer text-black"
+                                    className="w-full text-left p-1.5 rounded-lg flex items-start gap-1.5 h-auto text-[10px] hover:bg-[#1A1830]/85 hover:text-white transition-colors border-none bg-transparent cursor-pointer text-[#1A1830]"
                                   >
                                     <MapPin size={10} className="text-black shrink-0 mt-0.5" />
                                     <div className="min-w-0">
@@ -6200,21 +6200,21 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           placeholder="Latitude"
                           value={newLocationLat}
                           onChange={(e) => setNewLocationLat(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 bg-gray-50 border border-black/5 rounded-xl focus:bg-white focus:outline-none focus:border-black/20 font-mono text-black/60"
+                          className="w-full text-xs px-2.5 py-1.5 liquid-glass-input rounded-xl font-mono text-[#1A1830]/70"
                         />
                         <input
                           type="text"
                           placeholder="Longitude"
                           value={newLocationLng}
                           onChange={(e) => setNewLocationLng(e.target.value)}
-                          className="w-full text-xs px-2.5 py-1.5 bg-gray-50 border border-black/5 rounded-xl focus:bg-white focus:outline-none focus:border-black/20 font-mono text-black/60"
+                          className="w-full text-xs px-2.5 py-1.5 liquid-glass-input rounded-xl font-mono text-[#1A1830]/70"
                         />
                       </div>
                       
                       <button
                         type="button"
                         onClick={handleAddLocationSubmit}
-                        className="w-full flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl bg-black hover:bg-black/90 text-white font-extrabold text-xs tracking-wider uppercase transition-colors shadow-sm cursor-pointer"
+                        className="w-full flex items-center justify-center gap-1.5 py-2 px-4 rounded-xl liquid-glass-btn-dark font-extrabold text-xs tracking-wider uppercase cursor-pointer"
                       >
                         <Plus size={12} /> Add & Set Location
                       </button>
@@ -6277,7 +6277,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         required
                         value={editProfileName}
                         onChange={(e) => setEditProfileName(e.target.value)}
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830]"
                       />
                     </div>
 
@@ -6289,7 +6289,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={editProfileEmail}
                         disabled={currentUser.authProvider === "google"}
                         onChange={(e) => setEditProfileEmail(e.target.value)}
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 text-black disabled:opacity-60"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830] disabled:opacity-60"
                       />
                     </div>
 
@@ -6300,7 +6300,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={editProfilePhone}
                         onChange={(e) => setEditProfilePhone(e.target.value)}
                         placeholder="+27 82 555 1234"
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830]"
                       />
                     </div>
 
@@ -6315,11 +6315,11 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           onBlur={() => {
                             setTimeout(() => setShowProfileSuggestions(false), 200);
                           }}
-                          className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/5 focus:outline-none focus:border-black/10 text-black placeholder:text-black/30"
+                          className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830] placeholder:text-black/30"
                           placeholder="Type or select home address..."
                         />
                         {showProfileSuggestions && profileLocationSuggestions.length > 0 && (
-                          <div className="absolute left-0 right-0 top-full mt-1 z-50 bg-white border border-black/10 rounded-xl shadow-lg overflow-y-auto max-h-36 p-1 flex flex-col gap-1 transition-all duration-200">
+                          <div className="absolute left-0 right-0 top-full mt-1 z-50 liquid-glass-dropdown rounded-xl overflow-y-auto max-h-36 p-1 flex flex-col gap-1 transition-all duration-200">
                             {profileLocationSuggestions.map((option, idx) => {
                               const title = option.kind === "place" ? option.suggestion.mainText : option.place.name;
                               const sub = option.kind === "place" ? option.suggestion.secondaryText : option.place.address;
@@ -6329,7 +6329,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   key={key}
                                   type="button"
                                   onMouseDown={() => void handleSelectProfileSuggestion(option)}
-                                  className="w-full text-left p-1.5 rounded-lg flex items-start gap-1.5 h-auto text-[10px] hover:bg-black hover:text-white transition-colors border-none bg-transparent cursor-pointer text-black"
+                                  className="w-full text-left p-1.5 rounded-lg flex items-start gap-1.5 h-auto text-[10px] hover:bg-[#1A1830]/85 hover:text-white transition-colors border-none bg-transparent cursor-pointer text-[#1A1830]"
                                 >
                                   <MapPin size={10} className="text-black shrink-0 mt-0.5" />
                                   <div className="min-w-0">
@@ -6351,13 +6351,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           setIsEditingProfile(false);
                           setAuthError("");
                         }}
-                        className="flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-full border border-black/5 bg-gray-100/50 hover:bg-gray-100 text-black cursor-pointer transition-colors"
+                        className="flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-full liquid-glass-btn text-[#1A1830] cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        className="flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-full bg-black text-white hover:bg-black/95 cursor-pointer shadow-sm transition-colors"
+                        className="flex-1 py-3 text-xs font-black uppercase tracking-widest rounded-full liquid-glass-btn-dark cursor-pointer"
                       >
                         Save
                       </button>
@@ -6365,16 +6365,16 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   </form>
                 ) : (
                   <div className="flex-1 space-y-5 scrollbar-thin overflow-y-auto pr-1">
-                    <div className="flex items-center gap-4 p-3 bg-gray-50 rounded-2xl">
+                    <div className="flex items-center gap-4 p-3 liquid-glass-surface rounded-2xl">
                       {currentUser.photoURL ? (
                         <img
                           src={currentUser.photoURL}
                           alt={currentUser.name || "User"}
                           referrerPolicy="no-referrer"
-                          className="w-12 h-12 rounded-full object-cover shrink-0 border border-black/10"
+                          className="w-12 h-12 rounded-full object-cover shrink-0 border border-white/80"
                         />
                       ) : (
-                        <div className="w-12 h-12 bg-black text-white font-extrabold rounded-full flex items-center justify-center text-sm shrink-0">
+                        <div className="w-12 h-12 liquid-glass-btn-dark font-extrabold rounded-full flex items-center justify-center text-sm shrink-0">
                           {currentUser.name ? currentUser.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2) : "U"}
                         </div>
                       )}
@@ -6399,7 +6399,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                     <div className="space-y-2 text-xs font-medium text-black/60 leading-relaxed">
                       <h4 className="text-[10px] font-black uppercase tracking-wider text-black/40 font-bold">Registered Location</h4>
-                      <p className="p-3 bg-gray-50 border border-black/5 rounded-xl text-black font-semibold">
+                      <p className="p-3 liquid-glass-surface rounded-xl text-[#1A1830] font-semibold">
                         {currentUser.address || "No address saved yet"}
                       </p>
                     </div>
@@ -6407,15 +6407,15 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     {currentUser.phone && (
                       <div className="space-y-2 text-xs font-medium text-black/60 leading-relaxed">
                         <h4 className="text-[10px] font-black uppercase tracking-wider text-black/40 font-bold">Mobile Contact</h4>
-                        <p className="p-3 bg-gray-50 border border-black/5 rounded-xl text-black font-semibold">
+                        <p className="p-3 liquid-glass-surface rounded-xl text-[#1A1830] font-semibold">
                           {currentUser.phone}
                         </p>
                       </div>
                     )}
 
-                    <div className="p-3.5 bg-gray-50 rounded-2xl flex items-center justify-between text-xs font-bold">
+                    <div className="p-3.5 liquid-glass-surface rounded-2xl flex items-center justify-between text-xs font-bold">
                       <span className="text-black/40">Services Booked</span>
-                      <span className="text-black font-extrabold">{customerBookings.length} Services</span>
+                      <span className="text-[#1A1830] font-extrabold">{customerBookings.length} Services</span>
                     </div>
 
                     <div className="flex flex-col gap-2 pt-2">
@@ -6428,7 +6428,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           setAuthError("");
                           setIsEditingProfile(true);
                         }}
-                        className="w-full py-3.5 rounded-full bg-black text-white hover:bg-black/90 font-extrabold text-xs uppercase tracking-widest transition-colors cursor-pointer text-center text-[10px]"
+                        className="w-full py-3.5 rounded-full liquid-glass-btn-dark font-extrabold uppercase tracking-widest cursor-pointer text-center text-[10px]"
                       >
                         Edit Profile Details
                       </button>
@@ -6443,7 +6443,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           setActiveTab("explore");
                           onBackToHome();
                         }}
-                        className="w-full py-3.5 rounded-full border border-red-500/10 hover:bg-red-50 text-red-600 font-extrabold text-xs uppercase tracking-widest transition-colors cursor-pointer text-center text-[10px]"
+                        className="w-full py-3.5 rounded-full liquid-glass-btn-danger font-extrabold uppercase tracking-widest cursor-pointer text-center text-[10px]"
                       >
                         Sign Out Account
                       </button>
@@ -6463,7 +6463,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             className="w-10 h-10 rounded-full object-cover shrink-0 border border-black/10"
                           />
                         ) : (
-                          <div className="w-10 h-10 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm shrink-0">
+                          <div className="w-10 h-10 rounded-full liquid-glass-btn-dark font-bold flex items-center justify-center text-sm shrink-0">
                             {(pendingGoogleUser.user.displayName || pendingGoogleUser.user.email || "U")[0].toUpperCase()}
                           </div>
                         )}
@@ -6517,7 +6517,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={pendingGooglePassword}
                           onChange={(e) => setPendingGooglePassword(e.target.value)}
                           placeholder="Create a secure password"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-10 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-10 py-3 rounded-xl text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -6552,7 +6552,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={pendingGooglePhone}
                         onChange={(e) => setPendingGooglePhone(e.target.value)}
                         placeholder="+27 82 555 1234"
-                        className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830]"
                       />
                     </div>
                   </div>
@@ -6560,7 +6560,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   <button
                     type="submit"
                     disabled={isSigningUp}
-                    className="w-full py-3.5 px-5 text-xs font-bold uppercase tracking-wider rounded-full bg-black text-white hover:bg-neutral-800 shadow-md transition-all cursor-pointer border-none disabled:opacity-60"
+                    className="w-full py-3.5 px-5 text-xs font-bold uppercase tracking-wider rounded-full liquid-glass-btn-dark cursor-pointer disabled:opacity-60"
                   >
                     {isSigningUp ? "Saving Account..." : "Complete Google Sign-Up"}
                   </button>
@@ -6587,7 +6587,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       type="button"
                       onClick={() => handleGoogleSignIn(false)}
                       disabled={isSigningUp}
-                      className="w-full py-3 px-4 text-xs font-bold rounded-full bg-black text-white cursor-pointer hover:bg-neutral-800 shadow-md transition-all flex items-center justify-center gap-3 border-none disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="w-full py-3 px-4 text-xs font-bold rounded-full liquid-glass-btn-dark cursor-pointer flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {isSigningUp ? (
                         <>
@@ -6607,23 +6607,23 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                   <div className="relative flex items-center justify-center">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-black/10" /></div>
-                    <span className="relative bg-white/95 px-2.5 text-[10px] font-bold uppercase tracking-widest text-black/40">
+                    <span className="relative bg-white/75 backdrop-blur-md px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-black/45">
                       Or use email & password
                     </span>
                   </div>
 
                   {/* Manual Register / Login Toggle */}
-                  <div className="flex bg-black/[0.04] p-1 rounded-xl border border-black/5 shrink-0">
+                  <div className="flex liquid-glass-surface p-1 rounded-xl shrink-0">
                     <button
                       type="button"
                       onClick={() => {
                         setAuthTabMode("register");
                         setAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         authTabMode === "register"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Sign Up
@@ -6634,10 +6634,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         setAuthTabMode("login");
                         setAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         authTabMode === "login"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Log In
@@ -6654,7 +6654,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualName}
                           onChange={(e) => setManualName(e.target.value)}
                           placeholder="Full Name"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-4 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-4 py-3 rounded-xl text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -6665,7 +6665,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualEmail}
                           onChange={(e) => setManualEmail(e.target.value)}
                           placeholder="Email Address"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-4 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-4 py-3 rounded-xl text-[#1A1830]"
                         />
                       </div>
                       <div>
@@ -6677,7 +6677,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             value={manualPassword}
                             onChange={(e) => setManualPassword(e.target.value)}
                             placeholder="Password (min 6 chars)"
-                            className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-10 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                            className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-10 py-3 rounded-xl text-[#1A1830]"
                           />
                           <button
                             type="button"
@@ -6711,7 +6711,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualPhone}
                           onChange={(e) => setManualPhone(e.target.value)}
                           placeholder="Mobile Number (Optional)"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-4 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-4 py-3 rounded-xl text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -6721,12 +6721,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualAddress}
                           onChange={(e) => setManualAddress(e.target.value)}
                           placeholder="Home Address (Optional)"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-4 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-4 py-3 rounded-xl text-[#1A1830]"
                         />
                       </div>
                       <button
                         type="submit"
-                        className="w-full py-3.5 rounded-full bg-neutral-900 hover:bg-black text-white font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer border-none"
+                        className="w-full py-3.5 rounded-full liquid-glass-btn-dark font-bold text-xs uppercase tracking-wider cursor-pointer"
                       >
                         Create Account
                       </button>
@@ -6741,7 +6741,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualEmail}
                           onChange={(e) => setManualEmail(e.target.value)}
                           placeholder="Email Address"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-4 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-4 py-3 rounded-xl text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -6752,7 +6752,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualPassword}
                           onChange={(e) => setManualPassword(e.target.value)}
                           placeholder="Password"
-                          className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-10 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-10 py-3 rounded-xl text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -6772,13 +6772,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         </button>
                       </div>
                       {forgotPasswordNotice && (
-                        <div className="p-2.5 bg-neutral-100 border border-black/10 rounded-xl text-[11px] font-semibold text-black/75 leading-normal">
+                        <div className="p-2.5 liquid-glass-surface rounded-xl text-[11px] font-semibold text-[#1A1830]/80 leading-normal">
                           {forgotPasswordNotice}
                         </div>
                       )}
                       <button
                         type="submit"
-                        className="w-full py-3.5 rounded-full bg-neutral-900 hover:bg-black text-white font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer border-none"
+                        className="w-full py-3.5 rounded-full liquid-glass-btn-dark font-bold text-xs uppercase tracking-wider cursor-pointer"
                       >
                         Log In to Account
                       </button>
@@ -6867,7 +6867,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         setConfirmDeleteProviderKey(null);
                         setShowClientChatArrangement(false);
                       }}
-                      className="p-2 rounded-full hover:bg-gray-100 transition-colors text-black/40 hover:text-black cursor-pointer border-none bg-transparent"
+                      className="p-2 rounded-full hover:bg-white/60 transition-colors text-[#1A1830]/50 hover:text-[#1A1830] cursor-pointer border border-transparent hover:border-white/75 bg-transparent"
                     >
                       <X size={16} />
                     </button>
@@ -6890,10 +6890,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               setConfirmDeleteProviderKey(null);
                               setShowClientChatArrangement(false);
                             }}
-                            className={`px-3 py-1.5 rounded-2xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer border ${
+                            className={`px-3 py-1.5 rounded-2xl text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer ${
                               isActive
-                                ? "bg-black text-white border-black shadow-sm"
-                                : "bg-black/5 text-black/75 border-transparent hover:bg-black/10"
+                                ? "liquid-glass-btn-dark"
+                                : "liquid-glass-btn text-[#1A1830]/75"
                             }`}
                           >
                             <span className="truncate max-w-[130px]">{conv.providerName}</span>
@@ -6915,7 +6915,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                 {/* Confirm Delete Current Business Conversation */}
                 {confirmDeleteProviderKey && activeConversation?.providerKey === confirmDeleteProviderKey && (
-                  <div className="mb-3 p-3 rounded-2xl bg-red-50 border border-red-200 text-left space-y-2 shrink-0">
+                  <div className="mb-3 p-3 rounded-2xl bg-red-50/75 backdrop-blur-md border border-red-200/80 text-left space-y-2 shrink-0">
                     <p className="text-[11px] font-bold text-red-900 leading-snug">
                       Delete conversation with {activeConversation.providerName}? Other business conversations and your booking history will not be affected.
                     </p>
@@ -6923,14 +6923,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <button
                         type="button"
                         onClick={() => handleDeleteBusinessConversation(activeConversation.providerKey)}
-                        className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-[10px] font-black uppercase tracking-wider cursor-pointer border-none"
+                        className="px-3 py-1.5 rounded-xl liquid-glass-btn-danger-solid text-[10px] font-black uppercase tracking-wider cursor-pointer"
                       >
                         Delete Chat
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteProviderKey(null)}
-                        className="px-3 py-1.5 rounded-xl bg-white hover:bg-neutral-100 text-black text-[10px] font-bold uppercase tracking-wider cursor-pointer border border-black/10"
+                        className="px-3 py-1.5 rounded-xl liquid-glass-btn text-[#1A1830] text-[10px] font-bold uppercase tracking-wider cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -6957,10 +6957,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   if (!pendingInvoiceBooking || !pendingInv) return null;
 
                   return (
-                    <div className="mb-3 bg-black text-white p-3.5 rounded-2xl shadow-md border border-white/10 flex flex-col gap-2.5 shrink-0">
+                    <div className="mb-3 liquid-glass-header-dark text-white p-3.5 rounded-2xl flex flex-col gap-2.5 shrink-0">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-white shrink-0">
+                          <div className="w-8 h-8 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white shrink-0">
                             <Receipt size={15} />
                           </div>
                           <div className="min-w-0 text-left">
@@ -6993,7 +6993,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <button
                         type="button"
                         onClick={() => void openClientInvoiceModal(pendingInvoiceBooking, "proof")}
-                        className="w-full py-2 px-3 bg-white text-black hover:bg-neutral-100 rounded-xl font-black text-[11px] uppercase tracking-wider cursor-pointer transition-all shadow-sm flex items-center justify-center gap-1.5 border-none"
+                        className="w-full py-2 px-3 bg-white/90 hover:bg-white backdrop-blur-md text-[#1A1830] rounded-xl font-black text-[11px] uppercase tracking-wider cursor-pointer transition-all shadow-sm flex items-center justify-center gap-1.5 border border-white/80"
                       >
                         <Upload size={12} /> View &amp; Upload Proof
                       </button>
@@ -7038,10 +7038,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <div
                             className={`p-3 rounded-2xl text-xs font-semibold leading-relaxed ${
                               isArrangementOrInvoice
-                                ? "bg-neutral-50 border border-black/15 text-black"
+                                ? "liquid-glass-surface border border-[#1A1830]/12 text-[#1A1830]"
                                 : isMe
-                                  ? "bg-black text-white rounded-tr-none"
-                                  : "bg-gray-100 text-black rounded-tl-none"
+                                  ? "liquid-glass-btn-dark rounded-tr-none"
+                                  : "liquid-glass-surface text-[#1A1830] rounded-tl-none"
                             }`}
                           >
                             {msg.messageType && msg.messageType !== "text" && (
@@ -7079,14 +7079,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             setChatArrangementDate(chatInv.dueDate?.slice(0, 10) || "");
                             setChatArrangementAmount(String(chatInv.total.toFixed(2)));
                           }}
-                          className="w-full py-2 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-black text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                          className="w-full py-2 px-3 rounded-xl liquid-glass-btn text-[#1A1830] text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <CalendarClock size={13} /> Request Payment Arrangement (#{chatInv.invoiceNumber})
                         </button>
                       ) : (
                         <form
                           onSubmit={(e) => void handleRequestPaymentArrangement(e, "chat", chatBooking)}
-                          className="p-3 bg-neutral-50 border border-black/10 rounded-2xl space-y-2"
+                          className="p-3 liquid-glass-surface rounded-2xl space-y-2"
                         >
                           <div className="flex items-center justify-between">
                             <span className="text-[10px] font-black uppercase tracking-wider text-black">
@@ -7106,7 +7106,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               required
                               value={chatArrangementDate}
                               onChange={(e) => setChatArrangementDate(e.target.value)}
-                              className="text-[11px] font-semibold bg-white border border-black/10 rounded-xl px-2.5 py-1.5"
+                              className="text-[11px] font-semibold liquid-glass-input rounded-xl px-2.5 py-1.5 text-[#1A1830]"
                             />
                             <input
                               type="number"
@@ -7115,7 +7115,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               placeholder={formatZar(chatInv.total)}
                               value={chatArrangementAmount}
                               onChange={(e) => setChatArrangementAmount(e.target.value)}
-                              className="text-[11px] font-semibold bg-white border border-black/10 rounded-xl px-2.5 py-1.5"
+                              className="text-[11px] font-semibold liquid-glass-input rounded-xl px-2.5 py-1.5 text-[#1A1830]"
                             />
                           </div>
                           <input
@@ -7123,7 +7123,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             placeholder="Reason or repayment notes (optional)..."
                             value={chatArrangementNotes}
                             onChange={(e) => setChatArrangementNotes(e.target.value)}
-                            className="w-full text-[11px] font-semibold bg-white border border-black/10 rounded-xl px-2.5 py-1.5"
+                            className="w-full text-[11px] font-semibold liquid-glass-input rounded-xl px-2.5 py-1.5 text-[#1A1830]"
                           />
                           {chatArrangementError && (
                             <div className="text-[10px] font-bold text-red-700">{chatArrangementError}</div>
@@ -7131,7 +7131,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <button
                             type="submit"
                             disabled={isSubmittingChatArrangement}
-                            className="w-full py-2 bg-black text-white rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
+                            className="w-full py-2 liquid-glass-btn-dark rounded-xl text-[10px] font-black uppercase tracking-wider cursor-pointer disabled:opacity-50"
                           >
                             {isSubmittingChatArrangement ? "Submitting..." : "Send Arrangement Request"}
                           </button>
@@ -7143,7 +7143,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                 {/* Chat Input form Footer */}
                 {clientChatError && (
-                  <div className="mt-2 px-3 py-1.5 bg-red-50 border border-red-200 rounded-xl text-[11px] font-bold text-red-700 flex items-center gap-1.5 shrink-0">
+                  <div className="mt-2 px-3 py-1.5 bg-red-50/80 backdrop-blur-md border border-red-200 rounded-xl text-[11px] font-bold text-red-700 flex items-center gap-1.5 shrink-0">
                     <AlertCircle size={12} className="shrink-0" /> {clientChatError}
                   </div>
                 )}
@@ -7161,12 +7161,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       if (clientChatError) setClientChatError("");
                     }}
                     disabled={!activeConversation}
-                    className="flex-1 text-xs px-4 py-2 bg-gray-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black animate-none disabled:opacity-50"
+                    className="flex-1 text-xs px-4 py-2 liquid-glass-input rounded-xl font-semibold text-[#1A1830] animate-none disabled:opacity-50"
                   />
                   <button
                     type="submit"
                     disabled={!activeConversation}
-                    className="p-2.5 bg-black hover:bg-neutral-800 text-white rounded-xl transition-colors cursor-pointer border-none flex items-center justify-center shadow-md shadow-black/10 text-xs disabled:opacity-50"
+                    className="p-2.5 liquid-glass-btn-dark rounded-xl cursor-pointer flex items-center justify-center text-xs disabled:opacity-50"
                   >
                     <Send size={14} className="stroke-[2.5px]" />
                   </button>
@@ -7184,7 +7184,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
           {/* Logo brand home button in white/transparent disk - Returns to home landing */}
           <div 
             onClick={onBackToHome}
-            className="w-9 h-9 md:w-12 md:h-12 rounded-full bg-white border border-black/10 flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-all shadow-[0_10px_20px_rgba(0,0,0,0.15)] group relative flex-shrink-0 overflow-hidden"
+            className="w-9 h-9 md:w-12 md:h-12 rounded-full liquid-glass-surface flex items-center justify-center cursor-pointer hover:scale-105 active:scale-95 transition-all group relative flex-shrink-0 overflow-hidden"
           >
             <img 
               src="https://lh3.googleusercontent.com/d/1n1ZeKIMw-hAv5Fp_PhqPFt4begFn3kTH" 
@@ -7193,7 +7193,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
               className="w-full h-full object-cover rounded-full"
             />
             {/* Tooltip */}
-            <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+            <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
               Home Page
             </span>
           </div>
@@ -7207,10 +7207,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 setActiveTab(prev => prev === "explore" ? null : "explore");
                 setChatModelOpen(false);
               }}
-              className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "explore" ? "bg-black text-white shadow-md" : "text-black/40 hover:text-black hover:bg-black/5"}`}
+              className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "explore" ? "liquid-glass-btn-dark" : "text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/50"}`}
             >
               <Compass size={16} className="md:w-[18px] md:h-[18px]" />
-              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                 Explore Services
               </span>
             </button>
@@ -7222,13 +7222,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   setActiveTab(prev => prev === "bookings" ? null : "bookings");
                   setChatModelOpen(false);
                 }}
-                className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "bookings" ? "bg-black text-white shadow-md" : "text-black/40 hover:text-black hover:bg-black/5"}`}
+                className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "bookings" ? "liquid-glass-btn-dark" : "text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/50"}`}
               >
                 <List size={16} className="md:w-[18px] md:h-[18px]" />
                 {customerBookings.length > 0 && (
                   <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-600" />
                 )}
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   My Bookings ({customerBookings.length})
                 </span>
               </button>
@@ -7286,14 +7286,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   }
                 }}
                 className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${
-                  chatModelOpen ? "bg-black text-white shadow-md shadow-black/15 scale-105" : "text-black/40 hover:text-black hover:bg-black/5"
+                  chatModelOpen ? "liquid-glass-btn-dark scale-105" : "text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/50"
                 }`}
               >
                 <MessageSquare size={16} className="md:w-[18px] md:h-[18px]" />
                 {visibleBusinessConversations.length > 0 && (
                   <div className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-600" />
                 )}
-                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                   {visibleBusinessConversations.length > 0
                     ? `Messages (${visibleBusinessConversations.length})`
                     : "Messages"}
@@ -7307,10 +7307,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 setActiveTab(prev => prev === "mapInfo" ? null : "mapInfo");
                 setChatModelOpen(false);
               }}
-              className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "mapInfo" ? "bg-black text-white shadow-md" : "text-black/40 hover:text-black hover:bg-black/5"}`}
+              className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "mapInfo" ? "liquid-glass-btn-dark" : "text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/50"}`}
             >
               <MapPin size={16} className="md:w-[18px] md:h-[18px]" />
-              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+              <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                 Location Settings
               </span>
             </button>
@@ -7322,10 +7322,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
               setActiveTab(prev => prev === "profile" ? null : "profile");
               setChatModelOpen(false);
             }}
-            className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "profile" ? "bg-black text-white shadow-md" : "text-black/40 hover:text-black hover:bg-black/5"}`}
+            className={`w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer flex-shrink-0 ${activeTab === "profile" ? "liquid-glass-btn-dark" : "text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/50"}`}
           >
             <User size={16} className="md:w-[18px] md:h-[18px]" />
-            <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+            <span className="absolute bottom-16 left-1/2 -translate-x-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
               My Profile
             </span>
           </button>
@@ -7336,7 +7336,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
       {/* Subtle offline map fallback credits (hidden on live Google Maps so native Google attribution displays cleanly) */}
       {!hasValidKey && (
-        <div className="hidden sm:flex absolute bottom-4 right-6 z-40 items-center gap-3 bg-white/80 backdrop-blur-md border border-black/10 py-1 px-3 rounded-full text-[9px] font-bold text-black/50">
+        <div className="hidden sm:flex absolute bottom-4 right-6 z-40 items-center gap-3 liquid-glass-surface py-1 px-3 rounded-full text-[9px] font-bold text-[#1A1830]/55">
           <span>Map data © Scottsville OpenSource</span>
           <div className="w-1 h-3 border-l border-black/10" />
           <span className="font-sans font-black flex items-center gap-1 text-black/70">
@@ -7354,7 +7354,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 30 }}
               transition={{ type: "spring", stiffness: 350, damping: 26 }}
-              className="w-full max-w-md bg-white rounded-[2.5rem] border border-black/5 shadow-[0_40px_90px_rgba(0,0,0,0.25)] p-6 flex flex-col relative text-left max-h-[88vh] overflow-y-auto scrollbar-thin"
+              className="w-full max-w-md liquid-glass-modal rounded-[2.5rem] p-6 flex flex-col relative text-left max-h-[88vh] overflow-y-auto scrollbar-thin"
             >
               {/* Close Button */}
               <button
@@ -7364,7 +7364,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   setPendingGoogleUser(null);
                   setPendingGooglePassword("");
                 }}
-                className="absolute top-6 right-6 p-1.5 rounded-full hover:bg-gray-100 transition-colors text-black/40 hover:text-black cursor-pointer border-none bg-transparent"
+                className="absolute top-6 right-6 p-1.5 rounded-full hover:bg-white/60 transition-colors text-[#1A1830]/45 hover:text-[#1A1830] cursor-pointer border-none bg-transparent"
               >
                 <X size={15} />
               </button>
@@ -7393,7 +7393,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           className="w-10 h-10 rounded-full object-cover shrink-0 border border-black/10"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-full liquid-glass-btn-dark font-bold flex items-center justify-center text-sm shrink-0">
                           {(pendingGoogleUser.user.displayName || pendingGoogleUser.user.email || "U")[0].toUpperCase()}
                         </div>
                       )}
@@ -7438,7 +7438,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={pendingGooglePassword}
                         onChange={(e) => setPendingGooglePassword(e.target.value)}
                         placeholder="Create a secure password"
-                        className="w-full text-xs font-semibold bg-gray-50 pl-10 pr-10 py-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input pl-10 pr-10 py-3 rounded-xl text-[#1A1830]"
                       />
                       <button
                         type="button"
@@ -7457,14 +7457,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       value={pendingGooglePhone}
                       onChange={(e) => setPendingGooglePhone(e.target.value)}
                       placeholder="+27 82 555 1234"
-                      className="w-full text-xs font-semibold bg-gray-50 p-3 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                      className="w-full text-xs font-semibold liquid-glass-input p-3 rounded-xl text-[#1A1830]"
                     />
                   </div>
 
                   <button
                     type="submit"
                     disabled={isSigningUp}
-                    className="w-full py-3.5 px-4 text-xs font-bold uppercase tracking-wider rounded-2xl bg-black hover:bg-neutral-800 text-white shadow-md cursor-pointer border-none disabled:opacity-60"
+                    className="w-full py-3.5 px-4 text-xs font-bold uppercase tracking-wider rounded-2xl liquid-glass-btn-dark cursor-pointer disabled:opacity-60"
                   >
                     {isSigningUp ? "Completing..." : "Complete Sign-Up & Book"}
                   </button>
@@ -7494,7 +7494,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       type="button"
                       onClick={() => handleGoogleSignIn(true)}
                       disabled={isSigningUp}
-                      className="w-full py-3 px-4 text-xs font-bold rounded-2xl bg-black hover:bg-neutral-800 text-white transition-all flex items-center justify-center gap-3 shadow-md cursor-pointer border-none disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="w-full py-3 px-4 text-xs font-bold rounded-2xl liquid-glass-btn-dark flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                     >
                       {isSigningUp ? (
                         <>
@@ -7514,7 +7514,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     <button
                       type="button"
                       onClick={handleContinueAsGuest}
-                      className="w-full py-2.5 px-4 text-xs font-bold rounded-2xl bg-neutral-100 hover:bg-neutral-200 text-black transition-all flex items-center justify-center gap-2 cursor-pointer border border-black/8"
+                      className="w-full py-2.5 px-4 text-xs font-bold rounded-2xl liquid-glass-btn text-[#1A1830] flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <User size={14} className="text-black/70" />
                       <span>Continue & Book as Guest</span>
@@ -7523,22 +7523,22 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
 
                   <div className="relative flex items-center justify-center py-3">
                     <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-black/10" /></div>
-                    <span className="relative bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-black/40">
+                    <span className="relative bg-white/75 backdrop-blur-md px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-black/45">
                       Or use email & password
                     </span>
                   </div>
 
-                  <div className="flex bg-black/[0.04] p-1 rounded-xl border border-black/5 mb-3">
+                  <div className="flex liquid-glass-surface p-1 rounded-xl mb-3">
                     <button
                       type="button"
                       onClick={() => {
                         setAuthTabMode("register");
                         setAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         authTabMode === "register"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Sign Up
@@ -7549,10 +7549,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         setAuthTabMode("login");
                         setAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         authTabMode === "login"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Log In
@@ -7567,7 +7567,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={manualName}
                         onChange={(e) => setManualName(e.target.value)}
                         placeholder="Full Name"
-                        className="w-full text-xs font-semibold bg-gray-50 px-3.5 py-2.5 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input px-3.5 py-2.5 rounded-xl text-[#1A1830]"
                       />
                       <input
                         required
@@ -7575,7 +7575,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={manualEmail}
                         onChange={(e) => setManualEmail(e.target.value)}
                         placeholder="Email Address"
-                        className="w-full text-xs font-semibold bg-gray-50 px-3.5 py-2.5 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input px-3.5 py-2.5 rounded-xl text-[#1A1830]"
                       />
                       <div className="relative">
                         <input
@@ -7584,7 +7584,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualPassword}
                           onChange={(e) => setManualPassword(e.target.value)}
                           placeholder="Password (min 6 chars)"
-                          className="w-full text-xs font-semibold bg-gray-50 px-3.5 pr-10 py-2.5 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input px-3.5 pr-10 py-2.5 rounded-xl text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -7596,7 +7596,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       </div>
                       <button
                         type="submit"
-                        className="w-full py-3 text-xs font-bold uppercase tracking-wider rounded-2xl bg-neutral-900 hover:bg-black text-white transition-all cursor-pointer border-none"
+                        className="w-full py-3 text-xs font-bold uppercase tracking-wider rounded-2xl liquid-glass-btn-dark cursor-pointer"
                       >
                         Create Account & Book
                       </button>
@@ -7609,7 +7609,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         value={manualEmail}
                         onChange={(e) => setManualEmail(e.target.value)}
                         placeholder="Email Address"
-                        className="w-full text-xs font-semibold bg-gray-50 px-3.5 py-2.5 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                        className="w-full text-xs font-semibold liquid-glass-input px-3.5 py-2.5 rounded-xl text-[#1A1830]"
                       />
                       <div className="relative">
                         <input
@@ -7618,7 +7618,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           value={manualPassword}
                           onChange={(e) => setManualPassword(e.target.value)}
                           placeholder="Password"
-                          className="w-full text-xs font-semibold bg-gray-50 px-3.5 pr-10 py-2.5 rounded-xl border border-black/10 focus:bg-white focus:outline-none focus:border-black text-black"
+                          className="w-full text-xs font-semibold liquid-glass-input px-3.5 pr-10 py-2.5 rounded-xl text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -7638,13 +7638,13 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         </button>
                       </div>
                       {forgotPasswordNotice && (
-                        <div className="p-2.5 bg-neutral-100 border border-black/10 rounded-xl text-[11px] font-semibold text-black/75 leading-normal">
+                        <div className="p-2.5 liquid-glass-surface rounded-xl text-[11px] font-semibold text-[#1A1830]/80 leading-normal">
                           {forgotPasswordNotice}
                         </div>
                       )}
                       <button
                         type="submit"
-                        className="w-full py-3 text-xs font-bold uppercase tracking-wider rounded-2xl bg-neutral-900 hover:bg-black text-white transition-all cursor-pointer border-none"
+                        className="w-full py-3 text-xs font-bold uppercase tracking-wider rounded-2xl liquid-glass-btn-dark cursor-pointer"
                       >
                         Log In & Book
                       </button>
@@ -7664,7 +7664,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
             initial={{ opacity: 0, y: -20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -20, scale: 0.95 }}
-            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 bg-black text-white px-5 py-3 rounded-2xl shadow-2xl border border-white/20 flex items-center gap-3 text-xs font-bold"
+            className="fixed top-6 left-1/2 -translate-x-1/2 z-50 liquid-glass-header-dark text-white px-5 py-3 rounded-2xl flex items-center gap-3 text-xs font-bold"
           >
             <div className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center text-white shrink-0">
               <Check size={14} className="stroke-[3]" />
@@ -7708,12 +7708,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 initial={{ scale: 0.95, opacity: 0, y: 15 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
                 exit={{ scale: 0.95, opacity: 0, y: 15 }}
-                className="bg-white rounded-[2rem] w-full max-w-xl border border-black/10 shadow-[0_30px_90px_rgba(0,0,0,0.3)] overflow-hidden my-6"
+                className="liquid-glass-modal rounded-[2rem] w-full max-w-xl overflow-hidden my-6"
               >
                 {/* Header */}
-                <div className="p-6 pb-4 bg-black text-white flex items-center justify-between">
+                <div className="p-6 pb-4 liquid-glass-header-dark text-white flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-white">
+                    <div className="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center text-white">
                       <Receipt size={20} />
                     </div>
                     <div>
@@ -7735,14 +7735,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       setClientInvoiceBooking(null);
                       setFullModalInvoice(null);
                     }}
-                    className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
+                    className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer"
                   >
                     <X size={18} />
                   </button>
                 </div>
 
                 {/* Service Details Bar */}
-                <div className="bg-neutral-50 px-6 py-3 border-b border-black/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="bg-white/40 backdrop-blur-md px-6 py-3 border-b border-black/5 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div>
                     <span className="text-[10px] font-bold text-black/40 uppercase tracking-wider block">Service</span>
                     <span className="font-bold text-black">{clientInvoiceBooking.serviceName}</span>
@@ -7777,10 +7777,10 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     <h4 className="text-[10px] font-bold text-black/40 uppercase tracking-widest">
                       Itemized Cost Breakdown
                     </h4>
-                    <div className="border border-black/5 rounded-2xl overflow-hidden divide-y divide-black/5 text-xs">
-                      <div className="p-3 bg-neutral-50/60 flex justify-between items-center">
+                    <div className="liquid-glass-surface rounded-2xl overflow-hidden divide-y divide-black/5 text-xs">
+                      <div className="p-3 bg-white/35 flex justify-between items-center">
                         <div>
-                          <p className="font-bold text-black">
+                          <p className="font-bold text-[#1A1830]">
                             {activeInv.pricingMode === "flat"
                               ? (activeInv.serviceChargeLabel || clientInvoiceBooking.serviceName || "Service Charge")
                               : "Trade Labor & Execution"}
@@ -7791,27 +7791,27 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               : `${activeInv.hoursWorked} hrs @ ${formatZar(activeInv.hourlyRate)}/hr`}
                           </p>
                         </div>
-                        <span className="font-bold text-black tabular-nums">
+                        <span className="font-bold text-[#1A1830] tabular-nums">
                           {formatZar(activeInv.laborTotal)}
                         </span>
                       </div>
 
                       {activeInv.items?.map((it) => (
-                        <div key={it.id} className="p-3 bg-white flex justify-between items-center">
+                        <div key={it.id} className="p-3 bg-white/20 flex justify-between items-center">
                           <div>
-                            <p className="font-bold text-black">{it.description}</p>
+                            <p className="font-bold text-[#1A1830]">{it.description}</p>
                             <p className="text-[11px] text-black/40">
                               {it.quantity} × {formatZar(it.unitPrice)}
                             </p>
                           </div>
-                          <span className="font-bold text-black tabular-nums">{formatZar(it.amount)}</span>
+                          <span className="font-bold text-[#1A1830] tabular-nums">{formatZar(it.amount)}</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
                   {/* Subtotals & Taxes */}
-                  <div className="bg-neutral-50 rounded-2xl p-4 space-y-1.5 text-xs">
+                  <div className="liquid-glass-surface rounded-2xl p-4 space-y-1.5 text-xs">
                     <div className="flex justify-between text-black/60">
                       <span>Subtotal:</span>
                       <span className="font-bold text-black tabular-nums">
@@ -7839,25 +7839,25 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                   </div>
 
                   {activeInv.notes && (
-                    <div className="p-3 bg-neutral-50 rounded-xl text-xs text-black/60 border border-black/5">
-                      <span className="font-bold text-black block mb-0.5">Provider Notes:</span>
+                    <div className="p-3 liquid-glass-surface rounded-xl text-xs text-[#1A1830]/70">
+                      <span className="font-bold text-[#1A1830] block mb-0.5">Provider Notes:</span>
                       {activeInv.notes}
                     </div>
                   )}
 
                   {/* Void Notice */}
                   {activeInv.status === "void" && (
-                    <div className="p-4 bg-neutral-100 border border-black/10 rounded-2xl text-xs space-y-1">
-                      <div className="font-bold text-black">This invoice has been voided</div>
+                    <div className="p-4 liquid-glass-surface rounded-2xl text-xs space-y-1">
+                      <div className="font-bold text-[#1A1830]">This invoice has been voided</div>
                       {activeInv.voidReason && (
-                        <p className="text-black/70">Reason: {activeInv.voidReason}</p>
+                        <p className="text-[#1A1830]/70">Reason: {activeInv.voidReason}</p>
                       )}
                     </div>
                   )}
 
                   {/* Business Registered Banking Details (EFT Direct Pay) */}
                   {activeInv.status !== "void" && (
-                    <div className="bg-neutral-50 border border-black/10 rounded-2xl p-4 space-y-3 text-xs">
+                    <div className="liquid-glass-surface rounded-2xl p-4 space-y-3 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="text-xs font-black uppercase tracking-widest text-black flex items-center gap-1.5">
                           <Landmark size={14} /> Pay Directly via EFT / Bank Transfer
@@ -7868,7 +7868,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       </div>
 
                       {banking ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-white p-3.5 rounded-xl border border-black/5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 liquid-glass-surface p-3.5 rounded-xl">
                           <div>
                             <span className="text-[10px] font-bold text-black/40 uppercase block">Account Holder</span>
                             <span className="font-bold text-black">{banking.accountHolderName}</span>
@@ -7886,7 +7886,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                               <button
                                 type="button"
                                 onClick={() => void handleCopyEftValue("account", banking.accountNumber!)}
-                                className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-black text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                className="px-2.5 py-1.5 rounded-lg liquid-glass-btn text-[#1A1830] text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                               >
                                 <Copy size={11} />
                                 {copiedField === "account" ? "Copied" : "Copy"}
@@ -7909,7 +7909,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             <button
                               type="button"
                               onClick={() => void handleCopyEftValue("reference", paymentRef)}
-                              className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-black text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg liquid-glass-btn text-[#1A1830] text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                             >
                               <Copy size={11} />
                               {copiedField === "reference" ? "Copied" : "Copy"}
@@ -7923,7 +7923,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           )}
                         </div>
                       ) : (
-                        <div className="p-3 bg-white rounded-xl border border-black/5 text-black/60 text-[11px]">
+                        <div className="p-3 liquid-glass-surface rounded-xl text-[#1A1830]/65 text-[11px]">
                           Banking details were not attached to this invoice yet. Contact {clientInvoiceBooking.providerName} via messages if needed.
                         </div>
                       )}
@@ -8016,7 +8016,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         </div>
                       )}
 
-                      <form onSubmit={(e) => void handleSubmitProofOfPayment(e)} className="space-y-3 border border-black/10 rounded-2xl p-4 bg-white">
+                      <form onSubmit={(e) => void handleSubmitProofOfPayment(e)} className="space-y-3 liquid-glass-surface rounded-2xl p-4">
                         <h4 className="text-xs font-black uppercase tracking-widest text-black flex items-center gap-1.5">
                           <Upload size={14} />
                           {activeInv.status === "payment_submitted"
@@ -8028,7 +8028,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                           <label className="block text-[10px] font-bold text-black/50 uppercase tracking-wider mb-1.5">
                             Upload Proof of Payment (PNG, JPG, WEBP, or PDF)
                           </label>
-                          <label className="w-full flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-black/20 bg-neutral-50 hover:bg-neutral-100 transition-colors cursor-pointer text-center">
+                          <label className="w-full flex flex-col items-center justify-center p-4 rounded-xl border border-dashed border-[#1A1830]/20 bg-white/40 hover:bg-white/65 backdrop-blur-md transition-colors cursor-pointer text-center">
                             <Upload size={18} className="text-black/60 mb-1" />
                             <span className="text-xs font-bold text-black">
                               {proofFileName ? proofFileName : "Choose receipt image or PDF"}
@@ -8046,7 +8046,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         </div>
 
                         {proofFileDataUrl && proofFileType.startsWith("image/") && (
-                          <div className="p-2 bg-neutral-50 rounded-xl border border-black/5">
+                          <div className="p-2 liquid-glass-surface rounded-xl">
                             <img
                               src={proofFileDataUrl}
                               alt="Proof preview"
@@ -8063,12 +8063,12 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                             value={proofMessage}
                             onChange={(e) => setProofMessage(e.target.value)}
                             placeholder="e.g. Immediate EFT sent from FNB with reference above"
-                            className="w-full text-xs font-semibold px-3 py-2 bg-neutral-50 border border-black/10 rounded-xl h-16 resize-none"
+                            className="w-full text-xs font-semibold px-3 py-2 liquid-glass-input rounded-xl h-16 resize-none text-[#1A1830]"
                           />
                         </div>
 
                         {proofError && (
-                          <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-900 font-semibold text-xs">
+                          <div className="p-3 bg-red-50/80 backdrop-blur-md border border-red-200 rounded-xl text-red-900 font-semibold text-xs">
                             {proofError}
                           </div>
                         )}
@@ -8076,7 +8076,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         <button
                           type="submit"
                           disabled={isSubmittingProof}
-                          className="w-full py-3.5 bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg disabled:opacity-40"
+                          className="w-full py-3.5 liquid-glass-btn-dark font-bold text-xs uppercase tracking-wider rounded-xl cursor-pointer flex items-center justify-center gap-2 disabled:opacity-40"
                         >
                           {isSubmittingProof ? (
                             <>
@@ -8092,7 +8092,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       </form>
 
                       {/* Payment Arrangement Section */}
-                      <div id="client-arrangement-section" className="border border-black/10 rounded-2xl p-4 bg-neutral-50/70 space-y-3 text-xs">
+                      <div id="client-arrangement-section" className="liquid-glass-surface rounded-2xl p-4 space-y-3 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <h4 className="text-xs font-black uppercase tracking-widest text-black flex items-center gap-1.5">
                             <CalendarClock size={14} /> Payment Arrangement
@@ -8107,7 +8107,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                         </div>
 
                         {activeInv.paymentArrangement && (
-                          <div className="p-3 bg-white rounded-xl border border-black/5 space-y-1 text-[11px]">
+                          <div className="p-3 liquid-glass-surface rounded-xl space-y-1 text-[11px]">
                             <div className="flex justify-between font-bold text-black">
                               <span>Current Status:</span>
                               <span className="capitalize">{activeInv.paymentArrangement.status}</span>
@@ -8146,7 +8146,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   required
                                   value={arrangementDate}
                                   onChange={(e) => setArrangementDate(e.target.value)}
-                                  className="w-full text-xs font-semibold px-3 py-2 bg-white border border-black/10 rounded-xl"
+                                  className="w-full text-xs font-semibold px-3 py-2 liquid-glass-input rounded-xl text-[#1A1830]"
                                 />
                               </div>
                               <div>
@@ -8160,7 +8160,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                   value={arrangementAmount}
                                   onChange={(e) => setArrangementAmount(e.target.value)}
                                   placeholder={activeInv.total.toFixed(2)}
-                                  className="w-full text-xs font-semibold px-3 py-2 bg-white border border-black/10 rounded-xl"
+                                  className="w-full text-xs font-semibold px-3 py-2 liquid-glass-input rounded-xl text-[#1A1830]"
                                 />
                               </div>
                             </div>
@@ -8172,18 +8172,18 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                                 value={arrangementNotes}
                                 onChange={(e) => setArrangementNotes(e.target.value)}
                                 placeholder="Explain when you will settle the balance..."
-                                className="w-full text-xs font-semibold px-3 py-2 bg-white border border-black/10 rounded-xl h-14 resize-none"
+                                className="w-full text-xs font-semibold px-3 py-2 liquid-glass-input rounded-xl h-14 resize-none text-[#1A1830]"
                               />
                             </div>
                             {arrangementError && (
-                              <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-xs font-bold text-red-700">
+                              <div className="p-2.5 bg-red-50/80 backdrop-blur-md border border-red-200 rounded-xl text-xs font-bold text-red-700">
                                 {arrangementError}
                               </div>
                             )}
                             <button
                               type="submit"
                               disabled={isSubmittingArrangement}
-                              className="w-full py-2.5 bg-neutral-900 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-40"
+                              className="w-full py-2.5 liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider rounded-xl cursor-pointer disabled:opacity-40"
                             >
                               {isSubmittingArrangement ? "Sending Request..." : "Send Payment Arrangement Request"}
                             </button>
@@ -8195,14 +8195,14 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 </div>
 
                 {/* Modal Footer */}
-                <div className="p-4 border-t border-black/5 bg-neutral-50 flex flex-wrap items-center justify-between gap-2">
+                <div className="p-4 border-t border-black/5 bg-white/40 backdrop-blur-md flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setClientInvoiceBooking(null);
                       setFullModalInvoice(null);
                     }}
-                    className="px-4 py-2 rounded-xl border border-black/10 text-xs font-bold text-black/70 hover:bg-neutral-100 transition-all cursor-pointer"
+                    className="px-4 py-2 rounded-xl liquid-glass-btn text-xs font-bold text-[#1A1830]/80 cursor-pointer"
                   >
                     Close
                   </button>
@@ -8211,7 +8211,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                     <button
                       type="button"
                       onClick={() => void handleDownloadCustomerInvoicePdf(activeInv, clientInvoiceBooking)}
-                      className="px-4 py-2 rounded-xl bg-black hover:bg-neutral-800 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="px-4 py-2 rounded-xl liquid-glass-btn-dark font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                     >
                       <Download size={13} /> Download PDF
                     </button>
@@ -8219,7 +8219,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                       <button
                         type="button"
                         onClick={() => window.print()}
-                        className="px-4 py-2 rounded-xl border border-black/15 bg-white hover:bg-neutral-100 text-black font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="px-4 py-2 rounded-xl liquid-glass-btn text-[#1A1830] font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 cursor-pointer"
                       >
                         <Printer size={13} /> Print
                       </button>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { GlassButton } from "@/components/ui/apple-tahoe-liquid-glass-button";
 import PhoneMockupBasic from "@/components/ui/phone-mockups-1";
 import VitraPricing, { type VitraPlan } from "@/components/ui/vitra-glass-pricing";
+import GlassFolder, { type ArtRecipe, type FolderFile } from "@/components/ui/glass-folder-cards";
 import { BusinessProvider } from "../types";
 import {
   sanitizeClientString,
@@ -74,6 +75,49 @@ const PRO_PARTNER_PLAN: VitraPlan[] = [
   },
 ];
 
+const PARTNER_FOLDER_ART: ArtRecipe = {
+  style: "marble",
+  colors: ["#1A1830", "#4F3CF0", "#6450FF", "#8C78FF", "#A596FF", "#EDE8FF"],
+  scale: 0.72,
+  warp: 3.1,
+  angle: -0.55,
+  gloss: 0.45,
+  veins: 0.35,
+};
+
+const PRO_PARTNER_FOLDER_FILES: FolderFile[] = [
+  {
+    name: "Overview",
+    meta: "Intro",
+    headline: "Less chasing leads. More booked work.",
+    body: "Most platforms charge you for every enquiry—or take a cut of every job you finish. Urban Dash gives established trades and growing service teams a calmer way to win local work: steady discovery in your own suburbs, direct client communication, and a single dashboard built to keep your calendar full and your margins intact.",
+  },
+  {
+    name: "Local Demand",
+    meta: "01",
+    headline: "Be first where local demand happens",
+    body: "Go live on the Urban Dash map across every suburb you cover. When nearby homeowners need help now, your business appears front and center—ready to be booked directly, with no bidding wars or paying for cold leads.",
+  },
+  {
+    name: "Rates & Schedule",
+    meta: "02",
+    headline: "Your rates. Your schedule. Your call.",
+    body: "Stay in complete control of your margins and your week. Set your own pricing per job, review incoming requests with each customer’s preferred date and time slot, and accept only the bookings that fit your route and capacity.",
+  },
+  {
+    name: "Direct Client Chat",
+    meta: "03",
+    headline: "Direct client chat that turns enquiries into jobs",
+    body: "Leave missed calls, buried emails, and fragmented WhatsApp threads behind. Confirm scope, share updates, and lock in arrival details in real time inside each booking—so your team arrives prepared and customers stay confident.",
+  },
+  {
+    name: "Zero Commission",
+    meta: "04",
+    headline: "Keep 100% of every job you complete",
+    body: "Zero commission, ever. Track every booking end to end and issue clean EFT invoices displaying your own banking details—so clients pay your business directly under one straightforward R499/m membership.",
+  },
+];
+
 interface LandingPageProps {
   onNavigateToBooking: (query?: string) => void;
   onBusinessLoginSuccess: (business: BusinessProvider) => void;
@@ -113,6 +157,25 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
   const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [isTermsOpen, setIsTermsOpen] = useState(false);
   const [isContactOpen, setIsContactOpen] = useState(false);
+  const [activePartnerDocIdx, setActivePartnerDocIdx] = useState<number | null>(null);
+  const partnerFolderBoxRef = useRef<HTMLDivElement>(null);
+  const [partnerFolderWidth, setPartnerFolderWidth] = useState<number>(520);
+
+  useEffect(() => {
+    const el = partnerFolderBoxRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const updateWidth = (raw: number) => {
+      const clamped = Math.min(520, Math.max(260, Math.floor(raw / 4) * 4));
+      setPartnerFolderWidth((prev) => (Math.abs(prev - clamped) >= 4 ? clamped : prev));
+    };
+    updateWidth(el.getBoundingClientRect().width);
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) updateWidth(entry.contentRect.width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Contact Us Modal States
   const [contactName, setContactName] = useState("");
@@ -1498,7 +1561,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -25, scale: 0.95 }}
             transition={{ duration: 0.25, ease: "easeOut" }}
-            className="fixed top-24 left-6 right-6 z-50 p-6 rounded-[2rem] bg-white/95 backdrop-blur-md border border-[#1A1830]/10 shadow-2xl flex flex-col gap-4 lg:hidden pointer-events-auto text-left"
+            className="fixed top-24 left-6 right-6 z-50 p-6 rounded-[2rem] liquid-glass-modal flex flex-col gap-4 lg:hidden pointer-events-auto text-left"
           >
             <a
               href="#features"
@@ -1965,57 +2028,82 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
 
       {/* Pro Partner Program Section */}
       <section id="register" className="bg-white py-20 md:py-28 px-4 sm:px-6 md:px-10">
-        <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
-          {/* Left Side: Pro Partner Copy & Actions */}
-          <div className="lg:col-span-6 text-left">
-            <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-[#1A1830]/12 bg-white text-[10px] font-black uppercase tracking-[0.2em] text-[#1A1830]/75 shadow-sm mb-8">
-              Pro Partner Program
+        <div className="mx-auto max-w-6xl">
+          {/* Centered Section Header */}
+          <div className="text-center max-w-full mx-auto mb-12 md:mb-16">
+            <div className="inline-flex items-center px-4 py-1.5 rounded-full border border-[#1A1830]/12 bg-white text-[10px] font-black uppercase tracking-[0.2em] text-[#1A1830]/75 shadow-sm mb-6">
+              For Businesses
             </div>
-
-            <h2 className="text-3xl sm:text-5xl md:text-6xl font-black uppercase tracking-tighter text-[#1A1830] font-heading leading-[1.03] max-w-2xl text-balance">
-              Built for service
-              <br />
-              businesses, too.
+            <h2 className="text-[clamp(0.95rem,3.6vw,3rem)] font-black uppercase tracking-tighter text-[#1A1830] font-heading leading-[1.08] whitespace-nowrap">
+              Grow Your Business with UrbanDash.
             </h2>
-
-            <p className="text-base sm:text-lg font-bold text-[#1A1830] mt-6">
-              Grow your business without chasing customers.
-            </p>
-
-            <p className="text-sm sm:text-base text-[#7C7A9E] max-w-xl mt-3 leading-relaxed font-medium">
-              Receive nearby job requests, manage your bookings, set your own pricing, chat with customers, and get paid from one powerful dashboard.
-            </p>
-
-            <div className="mt-10 flex flex-wrap items-center gap-6">
-              <button
-                type="button"
-                onClick={() => {
-                  resetRegistrationForm();
-                  setModalMode("register");
-                  setIsRegisterOpen(true);
-                }}
-                className="rounded-full bg-black text-white hover:bg-black/90 active:scale-[0.98] px-10 py-4 text-xs font-black uppercase tracking-widest shadow-xl transition-all hover:scale-[1.03] cursor-pointer border-none"
-              >
-                Register Your Business
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoginEmail("");
-                  setLoginPassword("");
-                  setLoginError("");
-                  setModalMode("login");
-                  setIsRegisterOpen(true);
-                }}
-                className="text-xs font-bold text-[#7C7A9E] hover:text-[#1A1830] transition-colors cursor-pointer border-none bg-transparent p-0 inline-flex items-center gap-1.5"
-              >
-                Sign in <ArrowRight size={13} />
-              </button>
-            </div>
           </div>
 
-          {/* Right Side: Single UrbanDash Glass Pricing Card */}
-          <div className="lg:col-span-6 w-full flex justify-center lg:justify-end">
+          {/* Symmetrical Side-by-Side Folder & Pricing Card */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-start justify-items-center">
+            {/* Left Side: Single Interactive Folder (matched to pricing card size) */}
+            <div className="w-full max-w-[520px] flex flex-col items-center">
+              <div ref={partnerFolderBoxRef} className="w-full flex justify-center">
+                <GlassFolder
+                  label=""
+                  meta=""
+                  tone="light"
+                  art={PARTNER_FOLDER_ART}
+                  seed={7}
+                  files={PRO_PARTNER_FOLDER_FILES}
+                  maxVisible={5}
+                  action="none"
+                  labelPlacement="bottom-left"
+                  width={partnerFolderWidth}
+                  activeIndex={activePartnerDocIdx}
+                  onOpenChange={(isOpen) => {
+                    if (!isOpen) setActivePartnerDocIdx(null);
+                  }}
+                  onFileSelect={(_file, idx) => {
+                    setActivePartnerDocIdx(idx);
+                  }}
+                />
+              </div>
+
+              <AnimatePresence mode="wait">
+                {activePartnerDocIdx !== null && PRO_PARTNER_FOLDER_FILES[activePartnerDocIdx] && (
+                  <motion.div
+                    key={activePartnerDocIdx}
+                    data-gf-keep-open="true"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="mt-5 w-full rounded-2xl border border-[#1A1830]/10 bg-[#F8F7FF] p-5 text-left shadow-[0_14px_34px_-16px_rgba(100,80,255,0.22)]"
+                    aria-live="polite"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6450FF]">
+                          {PRO_PARTNER_FOLDER_FILES[activePartnerDocIdx].name}
+                        </span>
+                        <h3 className="text-base font-bold text-[#1A1830] tracking-tight mt-1">
+                          {PRO_PARTNER_FOLDER_FILES[activePartnerDocIdx].headline}
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setActivePartnerDocIdx(null)}
+                        aria-label="Close document preview"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-[#7C7A9E] hover:text-[#1A1830] hover:bg-[#1A1830]/6 transition-colors border-none bg-transparent cursor-pointer shrink-0"
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#7C7A9E] leading-relaxed mt-2">
+                      {PRO_PARTNER_FOLDER_FILES[activePartnerDocIdx].body}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Right Side: Single UrbanDash Glass Pricing Card */}
             <div className="w-full max-w-[520px]">
               <VitraPricing
                 plans={PRO_PARTNER_PLAN}
@@ -2034,6 +2122,40 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                 }}
               />
             </div>
+          </div>
+
+          {/* Centered Actions Below Both Cards */}
+          <div className="mt-12 md:mt-14 flex flex-col items-center text-center">
+            <div className="flex flex-wrap items-center justify-center gap-6">
+              <GlassButton
+                type="button"
+                onClick={() => {
+                  resetRegistrationForm();
+                  setModalMode("register");
+                  setIsRegisterOpen(true);
+                }}
+                size="sm"
+                className="rounded-full px-7 py-3 text-[10px] font-black uppercase tracking-widest text-[#1A1830] border-none cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Register Your Business
+              </GlassButton>
+              <button
+                type="button"
+                onClick={() => {
+                  setLoginEmail("");
+                  setLoginPassword("");
+                  setLoginError("");
+                  setModalMode("login");
+                  setIsRegisterOpen(true);
+                }}
+                className="text-xs font-bold text-[#7C7A9E] hover:text-[#1A1830] transition-colors cursor-pointer border-none bg-transparent p-0 inline-flex items-center gap-1.5"
+              >
+                Sign in <ArrowRight size={13} />
+              </button>
+            </div>
+            <p className="mt-4 text-xs text-[#7C7A9E] font-medium">
+              Flat monthly pricing. No commission cuts, no lead fees, and cancel anytime.
+            </p>
           </div>
         </div>
       </section>
@@ -2172,7 +2294,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.94, opacity: 0, y: 30 }}
               transition={{ type: "spring", duration: 0.5, bounce: 0.12 }}
-              className="relative w-full max-w-lg bg-white rounded-[2.5rem] p-8 border border-white/80 shadow-[0_45px_120px_-20px_rgba(0,0,0,0.18),0_0_0_1px_rgba(255,255,255,0.4)] z-10 overflow-hidden text-left max-h-[92vh] overflow-y-auto scrollbar-thin select-none"
+              className="relative w-full max-w-lg liquid-glass-modal rounded-[2.5rem] p-8 z-10 overflow-hidden text-left max-h-[92vh] overflow-y-auto scrollbar-thin select-none"
             >
               {/* Close Button */}
               <button
@@ -2186,7 +2308,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               {/* Segmented control tabs (capsule container format) */}
               {!isRegisterSuccess ? (
                 <>
-                  <div className="flex bg-black/[0.04] p-1 rounded-2xl mb-8 mt-5 border border-black/5 shrink-0 select-none">
+                  <div className="flex liquid-glass-surface p-1 rounded-2xl mb-8 mt-5 shrink-0 select-none">
                     <button
                       type="button"
                       onClick={() => {
@@ -2195,10 +2317,10 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         setRegisterStep(1);
                         setRegistrationError("");
                       }}
-                      className={`flex-1 py-3 px-6 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all duration-300 cursor-pointer border-none outline-none ${
+                      className={`flex-1 py-3 px-6 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all duration-300 cursor-pointer outline-none ${
                         modalMode === "register"
-                          ? "bg-white text-black shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
-                          : "text-black/45 hover:text-black/75 bg-transparent"
+                          ? "liquid-glass-btn-dark"
+                          : "text-[#1A1830]/50 hover:text-[#1A1830] bg-transparent border border-transparent"
                       }`}
                     >
                       Register Business
@@ -2212,10 +2334,10 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         setLoginPassword("");
                         setRegistrationError("");
                       }}
-                      className={`flex-1 py-3 px-6 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all duration-300 cursor-pointer border-none outline-none ${
+                      className={`flex-1 py-3 px-6 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all duration-300 cursor-pointer outline-none ${
                         modalMode === "login"
-                          ? "bg-white text-black shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
-                          : "text-black/45 hover:text-black/75 bg-transparent"
+                          ? "liquid-glass-btn-dark"
+                          : "text-[#1A1830]/50 hover:text-[#1A1830] bg-transparent border border-transparent"
                       }`}
                     >
                       Partner Login
@@ -2225,7 +2347,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                   {modalMode === "register" ? (
                   <form onSubmit={handleRegisterSubmit} className="space-y-6">
                     {/* Progress tracking stepper indicator */}
-                    <div className="bg-black/[0.02] p-3 rounded-2xl border border-black/5 flex items-center justify-between mb-4 shadow-[inset_0_1px_3px_rgba(0,0,0,0.01)] select-none">
+                    <div className="liquid-glass-surface p-3 rounded-2xl flex items-center justify-between mb-4 select-none">
                       <div className="flex items-center gap-2">
                         {/* Step 1 indicator */}
                         <button
@@ -2421,7 +2543,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                               type="button"
                               onClick={handleLinkGoogleForBusinessRegister}
                               disabled={isGoogleLoading}
-                              className="w-full py-3 px-4 rounded-2xl bg-white hover:bg-neutral-50 border border-black/15 text-black text-xs font-bold flex items-center justify-center gap-2.5 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                              className="w-full py-3 px-4 rounded-2xl liquid-glass-btn text-[#1A1830] text-xs font-bold flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-60"
                             >
                               <GoogleIcon className="w-4 h-4 shrink-0" />
                               <span>{isGoogleLoading ? "Connecting Google..." : "Sign up with Google"}</span>
@@ -2443,7 +2565,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizName(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                             </div>
@@ -2462,7 +2584,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizOwnerName(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                             </div>
@@ -2482,7 +2604,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                       setNewBizEmail(e.target.value);
                                       if (registrationError) setRegistrationError("");
                                     }}
-                                    className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                    className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                   />
                                 </div>
                               </div>
@@ -2499,7 +2621,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                       setNewBizPhone(e.target.value);
                                       if (registrationError) setRegistrationError("");
                                     }}
-                                    className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                    className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                   />
                                 </div>
                               </div>
@@ -2522,7 +2644,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizPassword(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs pl-10 pr-10 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black text-mono tracking-wide placeholder:text-black/30 shadow-sm"
+                                  className="w-full text-xs pl-10 pr-10 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] text-mono tracking-wide placeholder:text-black/30"
                                 />
                                 <button
                                   type="button"
@@ -2594,14 +2716,14 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                         setNewBizCategory(cat.id);
                                         if (registrationError) setRegistrationError("");
                                       }}
-                                      className={`p-3.5 rounded-2xl border transition-all duration-300 cursor-pointer text-left flex flex-col gap-2 relative select-none outline-none ${
+                                      className={`p-3.5 rounded-2xl transition-all duration-300 cursor-pointer text-left flex flex-col gap-2 relative select-none outline-none ${
                                         isSelected
-                                          ? "bg-black/5 border-black text-black shadow-[0_4px_12px_rgba(0,0,0,0.08)] scale-[1.02]"
-                                          : "bg-black/[0.015] hover:bg-black/[0.035] border-black/5 text-gray-700 hover:text-black hover:border-black/10"
+                                          ? "liquid-glass-surface border-[#1A1830]/60 text-[#1A1830] shadow-md scale-[1.02]"
+                                          : "liquid-glass-surface hover:bg-white/70 text-[#1A1830]/75 hover:text-[#1A1830]"
                                       }`}
                                     >
                                       <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 transition-all ${
-                                        isSelected ? "bg-black text-white rotate-6" : "bg-black/5 text-black/60"
+                                        isSelected ? "liquid-glass-btn-dark rotate-6" : "bg-black/5 text-[#1A1830]/60"
                                       }`}>
                                         <IconComp size={15} className="stroke-[2.2]" />
                                       </div>
@@ -2615,7 +2737,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                               </div>
                             </div>
 
-                            <div className="p-3.5 rounded-2xl bg-black/[0.02] border border-black/5 text-left space-y-1">
+                            <div className="p-3.5 rounded-2xl liquid-glass-surface text-left space-y-1">
                               <div className="text-[10px] font-black uppercase tracking-wider text-black/60">
                                 Dynamic Pricing & Distance ETA
                               </div>
@@ -2632,7 +2754,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 setRegisterStep(1);
                                 setRegistrationError("");
                               }}
-                              className="font-black border border-black/10 text-black/60 hover:text-black hover:bg-black/[0.03] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0 border-solid bg-transparent"
+                              className="font-black liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0"
                             >
                               Back
                             </button>
@@ -2733,14 +2855,14 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                   onBlur={() => {
                                     setTimeout(() => setShowRegisterAddressSuggestions(false), 200);
                                   }}
-                                  className="w-full text-xs font-semibold pl-10 pr-24 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all text-black placeholder:text-black/30 shadow-sm"
+                                  className="w-full text-xs font-semibold pl-10 pr-24 py-3 liquid-glass-input rounded-2xl text-[#1A1830] placeholder:text-black/30"
                                   placeholder="Type street address, mall or pinpoint GPS..."
                                 />
                                 <button
                                   type="button"
                                   onClick={handleUseCurrentGpsForBusiness}
                                   disabled={isLocatingBizGps}
-                                  className="absolute right-2 top-2 bottom-2 px-2.5 rounded-xl bg-black/5 hover:bg-black hover:text-white text-black text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer border-none disabled:opacity-50"
+                                  className="absolute right-2 top-2 bottom-2 px-2.5 rounded-xl liquid-glass-btn hover:bg-[#1A1830]/85 hover:text-white text-[#1A1830] text-[10px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                                   title="Pinpoint current GPS location"
                                 >
                                   <Navigation size={11} />
@@ -2748,7 +2870,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 </button>
                                 
                                 {showRegisterAddressSuggestions && registerAddressSuggestions.length > 0 && (
-                                  <div className="absolute left-0 right-0 top-full mt-1.5 z-50 bg-white border border-black/10 rounded-2xl shadow-2xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1 text-left">
+                                  <div className="absolute left-0 right-0 top-full mt-1.5 z-50 liquid-glass-dropdown rounded-2xl overflow-y-auto max-h-44 p-1.5 flex flex-col gap-1 text-left">
                                     <div className="px-2 py-1 text-[9px] font-bold text-black/45 uppercase tracking-wider border-b border-black/5 pb-1">Select Service Address</div>
                                     {registerAddressSuggestions.map((option, idx) => {
                                       const title = option.kind === "place" ? option.suggestion.mainText : option.place.name;
@@ -2798,7 +2920,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                               setRegistrationError(details.error);
                                             }
                                           }}
-                                          className="w-full text-left p-2.5 rounded-xl flex items-start gap-2.5 h-auto text-xs hover:bg-black hover:text-white transition-all duration-200 group border-none bg-transparent cursor-pointer"
+                                          className="w-full text-left p-2.5 rounded-xl flex items-start gap-2.5 h-auto text-xs hover:bg-[#1A1830]/85 hover:text-white transition-all duration-200 group border-none bg-transparent cursor-pointer text-[#1A1830]"
                                         >
                                           <MapPin size={14} className="text-black shrink-0 mt-0.5 group-hover:text-white transition-colors" />
                                           <div className="min-w-0">
@@ -2824,7 +2946,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                   value={newBizSuburb}
                                   onChange={(e) => setNewBizSuburb(e.target.value)}
                                   placeholder="Suburb or city (e.g. Scottsville, Musgrave, Sandton)"
-                                  className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-bold text-black shadow-sm"
+                                  className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-bold text-[#1A1830]"
                                 />
                                 <datalist id="sa-service-areas">
                                   <option value="Scottsville Central" />
@@ -2840,13 +2962,13 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                             </div>
 
                             {/* Consumer View preview */}
-                            <div className="p-4 bg-black/[0.02] border border-black/5 rounded-2xl space-y-3">
+                            <div className="p-4 liquid-glass-surface rounded-2xl space-y-3">
                               <div className="text-[11px] font-semibold text-black/50 text-left">
                                 Customer Listing Preview
                               </div>
 
-                              <div className="bg-white p-4 rounded-xl border border-black/8 flex gap-3 relative overflow-hidden">
-                                <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+                              <div className="liquid-glass-surface p-4 rounded-xl flex gap-3 relative overflow-hidden">
+                                <div className="w-10 h-10 rounded-xl liquid-glass-btn-dark flex items-center justify-center shrink-0">
                                   {(() => {
                                     const iconMap: Record<string, any> = {
                                       plumbing: Wrench,
@@ -2893,7 +3015,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 setRegisterStep(2);
                                 setRegistrationError("");
                               }}
-                              className="font-black border border-black/10 text-black/60 hover:text-black hover:bg-black/[0.03] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0 border-solid bg-transparent"
+                              className="font-black liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0"
                             >
                               Back
                             </button>
@@ -2947,7 +3069,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizAccHolder(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs pl-10 pr-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                             </div>
@@ -2966,7 +3088,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizBankName(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs px-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs px-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                               <div className="space-y-1.5">
@@ -2979,7 +3101,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizAccType(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs px-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm"
+                                  className="w-full text-xs px-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830]"
                                 >
                                   <option value="Cheque / Current">Cheque / Current</option>
                                   <option value="Business Account">Business Account</option>
@@ -3003,7 +3125,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizAccNumber(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs px-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs px-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                               <div className="space-y-1.5">
@@ -3019,7 +3141,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     setNewBizBranchCode(e.target.value);
                                     if (registrationError) setRegistrationError("");
                                   }}
-                                  className="w-full text-xs px-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                  className="w-full text-xs px-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                                 />
                               </div>
                             </div>
@@ -3033,7 +3155,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 placeholder="e.g. Use invoice reference when paying via EFT"
                                 value={newBizPayInstructions}
                                 onChange={(e) => setNewBizPayInstructions(e.target.value)}
-                                className="w-full text-xs px-4 py-3 bg-black/[0.025] hover:bg-black/[0.04] focus:bg-white border border-black/10 focus:border-black rounded-2xl focus:outline-none transition-all font-semibold text-black shadow-sm placeholder:text-black/30"
+                                className="w-full text-xs px-4 py-3 liquid-glass-input rounded-2xl font-semibold text-[#1A1830] placeholder:text-black/30"
                               />
                             </div>
                           </div>
@@ -3045,7 +3167,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 setRegisterStep(3);
                                 setRegistrationError("");
                               }}
-                              className="font-black border border-black/10 text-black/60 hover:text-black hover:bg-black/[0.03] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0 border-solid bg-transparent"
+                              className="font-black liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0"
                             >
                               Back
                             </button>
@@ -3083,8 +3205,8 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                             </p>
                           </div>
 
-                          <div className="p-4 bg-black/[0.02] border border-black/5 rounded-2xl space-y-3">
-                            <div className="bg-white p-4 rounded-xl border border-black/8 space-y-3">
+                          <div className="p-4 liquid-glass-surface rounded-2xl space-y-3">
+                            <div className="liquid-glass-surface p-4 rounded-xl space-y-3">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="min-w-0">
                                   <div className="text-[10px] font-black uppercase tracking-widest text-black/45">
@@ -3097,7 +3219,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                     {newBizCategory} • {newBizSuburb} • Price set per job
                                   </div>
                                 </div>
-                                <div className="w-10 h-10 rounded-xl bg-black text-white flex items-center justify-center shrink-0">
+                                <div className="w-10 h-10 rounded-xl liquid-glass-btn-dark flex items-center justify-center shrink-0">
                                   <CreditCard size={18} />
                                 </div>
                               </div>
@@ -3141,7 +3263,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                 setRegisterStep(4);
                                 setRegistrationError("");
                               }}
-                              className="font-black border border-black/10 text-black/60 hover:text-black hover:bg-black/[0.03] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl transition-all hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0 border-solid bg-transparent"
+                              className="font-black liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830] py-2.5 text-[10px] uppercase tracking-widest px-6 rounded-2xl hover:scale-105 active:scale-95 cursor-pointer flex items-center justify-center outline-none shrink-0"
                             >
                               Back
                             </button>
@@ -3166,7 +3288,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                                   checkoutRedirectLinkRef.current?.click();
                                 }
                               }}
-                              className="w-full rounded-2xl bg-black hover:bg-neutral-800 h-12 px-5 text-xs font-extrabold uppercase tracking-widest text-white shadow-[0_10px_30px_rgba(0,0,0,0.12)] hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 no-underline cursor-pointer"
+                              className="w-full rounded-2xl liquid-glass-btn-dark h-12 px-5 text-xs font-extrabold uppercase tracking-widest hover:scale-[1.01] active:scale-[0.99] flex items-center justify-center gap-2 no-underline cursor-pointer"
                             >
                               <CreditCard size={14} />
                               <span>{isRegisterSubmitting ? "Processing..." : "Pay & Continue to Checkout"}</span>
@@ -3196,7 +3318,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       type="button"
                       onClick={handlePartnerGoogleLogin}
                       disabled={isGoogleLoading}
-                      className="w-full py-3.5 px-4 rounded-2xl bg-black hover:bg-neutral-800 text-white text-xs font-bold flex items-center justify-center gap-2.5 shadow-md transition-all cursor-pointer border-none disabled:opacity-60"
+                      className="w-full py-3.5 px-4 rounded-2xl liquid-glass-btn-dark text-white text-xs font-bold flex items-center justify-center gap-2.5 transition-all cursor-pointer disabled:opacity-60"
                     >
                       <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
                         <GoogleIcon className="w-3.5 h-3.5" />
@@ -3208,7 +3330,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       <div className="absolute inset-0 flex items-center">
                         <div className="w-full border-t border-black/10" />
                       </div>
-                      <span className="relative bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-black/40">
+                      <span className="relative bg-white/75 backdrop-blur-md px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-black/45">
                         Or sign in with email
                       </span>
                     </div>
@@ -3225,7 +3347,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                             placeholder="e.g. plumbing@urbandash.io"
                             value={loginEmail}
                             onChange={(e) => setLoginEmail(e.target.value)}
-                            className="w-full text-xs pl-10 pr-4 py-2.5 bg-gray-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                            className="w-full text-xs pl-10 pr-4 py-2.5 liquid-glass-input rounded-xl transition-all font-semibold text-[#1A1830]"
                           />
                         </div>
                       </div>
@@ -3250,7 +3372,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                             placeholder="Enter password..."
                             value={loginPassword}
                             onChange={(e) => setLoginPassword(e.target.value)}
-                            className="w-full text-xs pl-10 pr-4 py-2.5 bg-gray-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                            className="w-full text-xs pl-10 pr-4 py-2.5 liquid-glass-input rounded-xl transition-all font-semibold text-[#1A1830]"
                           />
                         </div>
                       </div>
@@ -3307,7 +3429,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                     </p>
                   </div>
 
-                  <div className="p-5 bg-neutral-50 border border-black/10 rounded-2xl text-left text-xs space-y-3 max-w-xs mx-auto">
+                  <div className="p-5 liquid-glass-surface rounded-2xl text-left text-xs space-y-3 max-w-xs mx-auto">
                     <div className="flex justify-between items-center border-b border-black/5 pb-2">
                       <span className="text-black/55 font-medium text-xs font-sans">Pricing</span>
                       <span className="font-bold text-[#0A0A0A] text-sm">Set per job</span>
@@ -3327,7 +3449,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       href={BUSINESS_CHECKOUT_URL}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors border-none shadow-[0_10px_30px_rgba(0,0,0,0.1)] cursor-pointer flex items-center justify-center gap-2 no-underline"
+                      className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest cursor-pointer flex items-center justify-center gap-2 no-underline"
                     >
                       <CreditCard size={14} />
                       <span>Proceed to Payment Checkout</span>
@@ -3342,7 +3464,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           onNavigateToBooking();
                         }
                       }}
-                      className="w-full rounded-2xl bg-black/5 h-11 text-xs font-bold uppercase tracking-widest text-black hover:bg-black/10 transition-colors border border-black/10 cursor-pointer"
+                      className="w-full rounded-2xl liquid-glass-btn h-11 text-xs font-bold uppercase tracking-widest text-[#1A1830] cursor-pointer"
                     >
                       {isBusinessSubscriptionActive(registeredBizResult) ? "Open Business Dashboard" : "Continue to Activation"}
                     </Button>
@@ -3371,7 +3493,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 20 }}
               transition={{ type: "spring", duration: 0.4, bounce: 0.12 }}
-              className="relative w-full max-w-md bg-white rounded-[2.25rem] p-7 border border-black/8 shadow-[0_40px_100px_-20px_rgba(0,0,0,0.22)] z-10 text-left"
+              className="relative w-full max-w-md liquid-glass-modal rounded-[2.25rem] p-7 z-10 text-left"
             >
               <button
                 type="button"
@@ -3393,21 +3515,21 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                     </h2>
                   </div>
 
-                  <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-neutral-50 border border-black/8">
+                  <div className="flex items-center gap-3.5 p-4 rounded-2xl liquid-glass-surface">
                     {googleUser.photoURL ? (
                       <img
                         src={googleUser.photoURL}
                         alt={googleUser.displayName || "User"}
                         referrerPolicy="no-referrer"
-                        className="w-12 h-12 rounded-full object-cover shrink-0 border border-black/10"
+                        className="w-12 h-12 rounded-full object-cover shrink-0 border border-white/80"
                       />
                     ) : (
-                      <div className="w-12 h-12 rounded-full bg-black text-white font-bold flex items-center justify-center text-base shrink-0">
+                      <div className="w-12 h-12 rounded-full liquid-glass-btn-dark font-bold flex items-center justify-center text-base shrink-0">
                         {(googleUser.displayName || googleUser.email || "U")[0].toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
-                      <div className="font-bold text-sm text-black truncate">
+                      <div className="font-bold text-sm text-[#1A1830] truncate">
                         {googleUser.displayName || "Urban Dash User"}
                       </div>
                       <div className="text-xs text-black/55 truncate">
@@ -3424,7 +3546,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         setIsGoogleAuthOpen(false);
                         onNavigateToBooking();
                       }}
-                      className="w-full h-12 rounded-2xl bg-black hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none"
+                      className="w-full h-12 rounded-2xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider cursor-pointer"
                     >
                       Open Service Map & Bookings
                     </Button>
@@ -3435,7 +3557,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           setIsGoogleAuthOpen(false);
                           setIsAdminReviewOpen(true);
                         }}
-                        className="w-full py-3 rounded-2xl border border-black/15 text-black hover:bg-neutral-50 text-xs font-bold uppercase tracking-wider cursor-pointer bg-transparent transition-colors"
+                        className="w-full py-3 rounded-2xl liquid-glass-btn text-[#1A1830] text-xs font-bold uppercase tracking-wider cursor-pointer"
                       >
                         Admin Provider Approval Queue
                       </button>
@@ -3448,7 +3570,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         localStorage.removeItem("service_map_current_user");
                         setGoogleUser(null);
                       }}
-                      className="w-full py-3 rounded-2xl border border-red-200 text-red-600 hover:bg-red-50 text-xs font-bold uppercase tracking-wider cursor-pointer bg-transparent transition-colors"
+                      className="w-full py-3 rounded-2xl liquid-glass-btn-danger text-xs font-bold uppercase tracking-wider cursor-pointer"
                     >
                       Sign Out
                     </button>
@@ -3478,7 +3600,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           className="w-10 h-10 rounded-full object-cover shrink-0 border border-black/10"
                         />
                       ) : (
-                        <div className="w-10 h-10 rounded-full bg-black text-white font-bold flex items-center justify-center text-sm shrink-0">
+                        <div className="w-10 h-10 rounded-full liquid-glass-btn-dark font-bold flex items-center justify-center text-sm shrink-0">
                           {(pendingGoogleCustomer.displayName || pendingGoogleCustomer.email || "U")[0].toUpperCase()}
                         </div>
                       )}
@@ -3528,7 +3650,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           setPendingGooglePassword(e.target.value);
                           if (googleAuthError) setGoogleAuthError("");
                         }}
-                        className="w-full text-xs pl-10 pr-10 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                        className="w-full text-xs pl-10 pr-10 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                       />
                       <button
                         type="button"
@@ -3551,14 +3673,14 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         placeholder="+27 82 555 0199"
                         value={pendingGooglePhone}
                         onChange={(e) => setPendingGooglePhone(e.target.value)}
-                        className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                        className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                       />
                     </div>
                   </div>
 
                   <Button
                     type="submit"
-                    className="w-full h-12 rounded-2xl bg-black hover:bg-neutral-800 text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none"
+                    className="w-full h-12 rounded-2xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider cursor-pointer"
                   >
                     Complete Sign-Up & Open Map
                   </Button>
@@ -3587,7 +3709,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                     type="button"
                     onClick={handleCustomerGoogleAuth}
                     disabled={isGoogleLoading}
-                    className="w-full py-3.5 px-5 rounded-2xl bg-black hover:bg-neutral-800 text-white text-xs font-bold flex items-center justify-center gap-3 shadow-md transition-all cursor-pointer border-none disabled:opacity-60"
+                    className="w-full py-3.5 px-5 rounded-2xl liquid-glass-btn-dark text-xs font-bold flex items-center justify-center gap-3 cursor-pointer disabled:opacity-60"
                   >
                     <span className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0">
                       <GoogleIcon className="w-4 h-4" />
@@ -3599,22 +3721,22 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                     <div className="absolute inset-0 flex items-center">
                       <div className="w-full border-t border-black/10" />
                     </div>
-                    <span className="relative bg-white px-3 text-[10px] font-bold uppercase tracking-widest text-black/40">
+                    <span className="relative bg-white/75 backdrop-blur-md px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-widest text-black/45">
                       Or use email & password
                     </span>
                   </div>
 
-                  <div className="flex bg-black/[0.04] p-1 rounded-xl border border-black/5">
+                  <div className="flex liquid-glass-surface p-1 rounded-xl">
                     <button
                       type="button"
                       onClick={() => {
                         setCustomerAuthMode("register");
                         setGoogleAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         customerAuthMode === "register"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Sign Up
@@ -3625,10 +3747,10 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         setCustomerAuthMode("login");
                         setGoogleAuthError("");
                       }}
-                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer border-none ${
+                      className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         customerAuthMode === "login"
-                          ? "bg-white text-black shadow-sm"
-                          : "bg-transparent text-black/50 hover:text-black"
+                          ? "liquid-glass-btn-dark"
+                          : "bg-transparent border-transparent text-[#1A1830]/60 hover:text-[#1A1830]"
                       }`}
                     >
                       Log In
@@ -3645,7 +3767,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Full Name"
                           value={customerManualName}
                           onChange={(e) => setCustomerManualName(e.target.value)}
-                          className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -3656,7 +3778,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Email Address"
                           value={customerManualEmail}
                           onChange={(e) => setCustomerManualEmail(e.target.value)}
-                          className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -3667,7 +3789,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Password (min 6 characters)"
                           value={customerManualPassword}
                           onChange={(e) => setCustomerManualPassword(e.target.value)}
-                          className="w-full text-xs pl-10 pr-10 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-10 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -3684,12 +3806,12 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Mobile Number (Optional)"
                           value={customerManualPhone}
                           onChange={(e) => setCustomerManualPhone(e.target.value)}
-                          className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                       </div>
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-2xl bg-neutral-900 hover:bg-black text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none"
+                        className="w-full h-11 rounded-2xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider cursor-pointer"
                       >
                         Create Account & Open Map
                       </Button>
@@ -3704,7 +3826,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Email Address"
                           value={customerManualEmail}
                           onChange={(e) => setCustomerManualEmail(e.target.value)}
-                          className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                       </div>
                       <div className="relative">
@@ -3715,7 +3837,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                           placeholder="Password"
                           value={customerManualPassword}
                           onChange={(e) => setCustomerManualPassword(e.target.value)}
-                          className="w-full text-xs pl-10 pr-10 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                          className="w-full text-xs pl-10 pr-10 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                         />
                         <button
                           type="button"
@@ -3735,13 +3857,13 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                         </button>
                       </div>
                       {customerResetStatus && (
-                        <p className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+                        <p className="text-xs font-semibold text-emerald-700 bg-emerald-50/80 backdrop-blur-md border border-emerald-200 rounded-xl px-3 py-2">
                           {customerResetStatus}
                         </p>
                       )}
                       <Button
                         type="submit"
-                        className="w-full h-11 rounded-2xl bg-neutral-900 hover:bg-black text-white text-xs font-bold uppercase tracking-wider cursor-pointer border-none"
+                        className="w-full h-11 rounded-2xl liquid-glass-btn-dark text-xs font-bold uppercase tracking-wider cursor-pointer"
                       >
                         Log In & Open Map
                       </Button>
@@ -3789,7 +3911,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 15 }}
               transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-              className="relative w-full max-w-xl bg-white rounded-[2rem] p-8 border border-black/5 shadow-[0_50px_100px_rgba(0,0,0,0.15)] z-10 text-left max-h-[80vh] flex flex-col overflow-hidden animate-fadeIn"
+              className="relative w-full max-w-xl liquid-glass-modal rounded-[2rem] p-8 z-10 text-left max-h-[80vh] flex flex-col overflow-hidden animate-fadeIn"
             >
               {/* Header */}
               <div className="flex items-center justify-between pb-5 border-b border-black/5 mb-6 shrink-0">
@@ -3849,7 +3971,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               <div className="pt-6 border-t border-black/5 mt-6 shrink-0">
                 <button
                   onClick={() => setIsPrivacyOpen(false)}
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors border-none cursor-pointer"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest cursor-pointer"
                 >
                   I Understand
                 </button>
@@ -3878,7 +4000,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 15 }}
               transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-              className="relative w-full max-w-xl bg-white rounded-[2rem] p-8 border border-black/5 shadow-[0_50px_100px_rgba(0,0,0,0.15)] z-10 text-left max-h-[80vh] flex flex-col overflow-hidden animate-fadeIn"
+              className="relative w-full max-w-xl liquid-glass-modal rounded-[2rem] p-8 z-10 text-left max-h-[80vh] flex flex-col overflow-hidden animate-fadeIn"
             >
               {/* Header */}
               <div className="flex items-center justify-between pb-5 border-b border-black/5 mb-6 shrink-0">
@@ -3935,7 +4057,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               <div className="pt-6 border-t border-black/5 mt-6 shrink-0">
                 <button
                   onClick={() => setIsTermsOpen(false)}
-                  className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors border-none cursor-pointer"
+                  className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest cursor-pointer"
                 >
                   Accept Terms
                 </button>
@@ -3964,7 +4086,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 15 }}
               transition={{ type: "spring", duration: 0.5, bounce: 0.15 }}
-              className="relative w-full max-w-md bg-white rounded-[2rem] p-8 border border-black/5 shadow-[0_50px_100px_rgba(0,0,0,0.15)] z-10 text-left flex flex-col overflow-hidden"
+              className="relative w-full max-w-md liquid-glass-modal rounded-[2rem] p-8 z-10 text-left flex flex-col overflow-hidden"
             >
               {/* Header */}
               <div className="flex items-center justify-between pb-4 border-b border-black/5 mb-5 shrink-0">
@@ -4000,7 +4122,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                   <button
                     type="button"
                     onClick={() => setIsContactOpen(false)}
-                    className="w-full rounded-2xl bg-black hover:bg-neutral-800 h-11 text-xs font-bold uppercase tracking-widest text-white transition-colors border-none cursor-pointer"
+                    className="w-full rounded-2xl liquid-glass-btn-dark h-11 text-xs font-bold uppercase tracking-widest cursor-pointer"
                   >
                     Done
                   </button>
@@ -4054,7 +4176,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       placeholder="Your Name or Business Name"
                       value={contactName}
                       onChange={(e) => setContactName(e.target.value)}
-                      className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                      className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                     />
                   </div>
 
@@ -4067,7 +4189,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       placeholder="Your Email Address"
                       value={contactEmail}
                       onChange={(e) => setContactEmail(e.target.value)}
-                      className="w-full text-xs pl-10 pr-4 py-3 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black"
+                      className="w-full text-xs pl-10 pr-4 py-3 liquid-glass-input rounded-xl font-semibold text-[#1A1830]"
                     />
                   </div>
 
@@ -4079,12 +4201,12 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                       placeholder="Write your message here..."
                       value={contactMessage}
                       onChange={(e) => setContactMessage(e.target.value)}
-                      className="w-full text-xs p-3.5 bg-neutral-50 border border-black/10 rounded-xl focus:bg-white focus:outline-none focus:border-black transition-colors font-semibold text-black resize-none"
+                      className="w-full text-xs p-3.5 liquid-glass-input rounded-xl font-semibold text-[#1A1830] resize-none"
                     />
                   </div>
 
                   {contactError && (
-                    <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                    <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50/80 backdrop-blur-md border border-red-200 text-red-700 text-xs font-semibold">
                       <AlertCircle size={14} className="shrink-0" />
                       <span>{contactError}</span>
                     </div>
@@ -4094,7 +4216,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
                     <button
                       type="submit"
                       disabled={isContactSubmitting}
-                      className="w-full rounded-2xl bg-black h-11 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 disabled:opacity-60 transition-colors border-none cursor-pointer"
+                      className="w-full rounded-2xl liquid-glass-btn-dark h-11 text-xs font-bold uppercase tracking-widest disabled:opacity-60 cursor-pointer"
                     >
                       {isContactSubmitting ? "Sending..." : "Send Message"}
                     </button>

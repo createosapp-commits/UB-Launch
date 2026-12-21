@@ -261,9 +261,14 @@ export default function App() {
               onLogout={handleBusinessLogout} 
             />
           ) : (
-            <div className="min-h-screen bg-white text-[#1A1830] flex flex-col items-center justify-center p-6">
-              <div className="w-full max-w-md bg-white/95 rounded-[2.25rem] border border-black/10 shadow-[0_30px_90px_-20px_rgba(0,0,0,0.14)] p-8 text-center space-y-6">
-                <div className="w-14 h-14 rounded-2xl bg-black text-white flex items-center justify-center mx-auto">
+            <div className="min-h-screen relative isolate bg-[#F3F1FA] text-[#1A1830] flex flex-col items-center justify-center p-6 overflow-hidden">
+              <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+                <div className="absolute -top-32 -left-24 w-[34rem] h-[34rem] rounded-full bg-[#6450FF]/20 blur-[110px]" />
+                <div className="absolute top-[18%] -right-28 w-[32rem] h-[32rem] rounded-full bg-[#8C78FF]/22 blur-[120px]" />
+                <div className="absolute bottom-[-8rem] left-[28%] w-[36rem] h-[36rem] rounded-full bg-[#A596FF]/24 blur-[120px]" />
+              </div>
+              <div className="w-full max-w-md liquid-glass-premium rounded-[2.25rem] p-8 text-center space-y-6">
+                <div className="w-14 h-14 rounded-2xl liquid-glass-btn-dark flex items-center justify-center mx-auto">
                   <ShieldCheck size={26} />
                 </div>
 
@@ -271,21 +276,21 @@ export default function App() {
                   <span className="text-[10px] font-black uppercase tracking-[0.2em] text-black/45 block">
                     Subscription Activation Required
                   </span>
-                  <h1 className="text-2xl font-heading font-black tracking-tight text-black">
+                  <h1 className="text-2xl font-heading font-black tracking-tight text-[#1A1830]">
                     Activate {activeBusiness.name}
                   </h1>
-                  <p className="text-xs text-black/65 font-medium leading-relaxed">
+                  <p className="text-xs text-[#1A1830]/65 font-medium leading-relaxed">
                     Complete your monthly subscription on Whop, then submit your access request for manual review and account activation.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-neutral-50 border border-black/8 text-left text-xs space-y-2">
+                <div className="p-4 rounded-2xl liquid-glass-surface text-left text-xs space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-black/50 font-medium">Business Email</span>
-                    <span className="font-bold text-black truncate max-w-[200px]">{activeBusiness.email}</span>
+                    <span className="text-[#1A1830]/55 font-medium">Business Email</span>
+                    <span className="font-bold text-[#1A1830] truncate max-w-[200px]">{activeBusiness.email}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="text-black/50 font-medium">Review Status</span>
+                    <span className="text-[#1A1830]/55 font-medium">Review Status</span>
                     <span
                       className={`font-semibold capitalize ${
                         activeBusiness.approvalStatus === "rejected"
@@ -304,12 +309,12 @@ export default function App() {
 
                 {accessGateMessage && (
                   <div
-                    className={`p-3 rounded-xl border text-xs font-semibold text-left ${
+                    className={`p-3 rounded-xl border text-xs font-semibold text-left backdrop-blur-md ${
                       accessGateMessageType === "success"
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                        ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-800"
                         : accessGateMessageType === "error"
-                          ? "bg-red-50 border-red-200 text-red-700"
-                          : "bg-amber-50 border-amber-200 text-amber-800"
+                          ? "bg-red-500/10 border-red-500/25 text-red-700"
+                          : "bg-amber-500/10 border-amber-500/25 text-amber-800"
                     }`}
                   >
                     {accessGateMessage}
@@ -321,7 +326,7 @@ export default function App() {
                     href={BUSINESS_CHECKOUT_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full rounded-2xl bg-black h-12 text-xs font-bold uppercase tracking-widest text-white hover:bg-neutral-800 transition-colors flex items-center justify-center gap-2 no-underline shadow-md"
+                    className="w-full rounded-2xl liquid-glass-btn-dark h-12 text-xs font-bold uppercase tracking-widest flex items-center justify-center gap-2 no-underline"
                   >
                     <CreditCard size={14} />
                     <span>Complete Payment on Whop</span>
@@ -332,7 +337,7 @@ export default function App() {
                     type="button"
                     onClick={handleManualVerifySubscription}
                     disabled={isVerifyingAccess}
-                    className="w-full rounded-2xl bg-black/5 hover:bg-black/10 border border-black/10 h-11 text-xs font-bold uppercase tracking-widest text-black transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full rounded-2xl liquid-glass-btn h-11 text-xs font-bold uppercase tracking-widest cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <RefreshCw size={13} className={isVerifyingAccess ? "animate-spin" : ""} />
                     <span>{isVerifyingAccess ? "Submitting Request..." : "I Have Paid — Verify Access"}</span>
@@ -341,7 +346,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleBusinessLogout}
-                    className="w-full py-2 text-xs font-semibold text-black/50 hover:text-black transition-colors cursor-pointer border-none bg-transparent inline-flex items-center justify-center gap-1.5"
+                    className="w-full py-2 rounded-full text-xs font-semibold text-[#1A1830]/55 hover:text-[#1A1830] hover:bg-white/40 transition-colors cursor-pointer border-none bg-transparent inline-flex items-center justify-center gap-1.5"
                   >
                     <LogOut size={12} />
                     <span>Sign Out & Return Home</span>

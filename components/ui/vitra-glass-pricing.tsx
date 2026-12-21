@@ -9,7 +9,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { motion, useMotionValue, useReducedMotion, useSpring } from "motion/react";
-import { ArrowRight, Check } from "lucide-react";
+import { Check } from "lucide-react";
+import { GlassButton } from "@/components/ui/apple-tahoe-liquid-glass-button";
 
 export type VitraPlan = {
   id: string;
@@ -132,131 +133,30 @@ function Odometer({
 
 /* ───────────────────────── call to action ───────────────────────── */
 
-type Phase = "idle" | "busy" | "done";
-type Ripple = { id: number; x: number; y: number; to: number };
-
 function CtaButton({
   label,
   planName,
-  selected,
-  fine,
-  reduce,
   index,
   onConfirm,
 }: {
   label: string;
   planName: string;
-  selected: boolean;
-  fine: boolean;
-  reduce: boolean;
   index: number;
   onConfirm: () => void;
 }) {
-  const body = useRef<HTMLSpanElement>(null);
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [pressed, setPressed] = useState(false);
-  const [ripples, setRipples] = useState<Ripple[]>([]);
-  const lx = useSpring(0, { stiffness: 220, damping: 26 });
-  const ly = useSpring(0, { stiffness: 220, damping: 26 });
-
-  useEffect(() => {
-    if (phase === "idle") return;
-    const t = window.setTimeout(
-      () => {
-        if (phase === "busy") {
-          onConfirm();
-          setPhase("done");
-        } else {
-          setPhase("idle");
-        }
-      },
-      phase === "busy" ? (reduce ? 180 : 420) : 1400,
-    );
-    return () => window.clearTimeout(t);
-  }, [phase, onConfirm, reduce]);
-
-  const move = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!fine || reduce) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    lx.set(((e.clientX - r.left) / r.width - 0.5) * 10);
-    ly.set(((e.clientY - r.top) / r.height - 0.5) * 6);
-  };
-  const release = () => {
-    setPressed(false);
-    lx.set(0);
-    ly.set(0);
-  };
-
-  const down = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    setPressed(true);
-    if (reduce || phase !== "idle" || !body.current) return;
-    const r = body.current.getBoundingClientRect();
-    setRipples((rs) => [
-      ...rs,
-      { id: e.timeStamp, x: e.clientX - r.left, y: e.clientY - r.top, to: (r.width / 40) * 2.4 },
-    ]);
-  };
-
-  const text = (
-    <>
-      <span>{label}</span>
-      <span>{label}</span>
-    </>
-  );
-
   return (
-    <button
-      type="button"
-      className={`vt-cta vt-in-up${selected ? " is-on" : ""} is-${phase}`}
-      style={{ "--vt-d": `${0.7 + index * 0.1}s` } as CSSProperties}
-      aria-busy={phase === "busy"}
-      aria-disabled={phase !== "idle"}
-      onPointerMove={move}
-      onPointerDown={down}
-      onPointerUp={() => setPressed(false)}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      onClick={() => {
-        if (phase === "idle") setPhase("busy");
-      }}
-    >
-      <motion.span
-        ref={body}
-        className="vt-cta-body"
-        aria-hidden="true"
-        style={{ x: lx, y: ly }}
-        animate={{ scale: pressed && !reduce ? 0.965 : 1 }}
-        transition={pressed ? { duration: 0.18, ease: "easeOut" } : { type: "spring", stiffness: 420, damping: 20 }}
+    <div className="vt-in-up mt-auto px-5 pb-5 relative z-[2]" style={{ "--vt-d": `${0.7 + index * 0.1}s` } as CSSProperties}>
+      <GlassButton
+        type="button"
+        size="sm"
+        glassColor="rgba(255, 255, 255, 0.72)"
+        onClick={onConfirm}
+        aria-label={`${label} with the ${planName}`}
+        className="w-full h-12 rounded-full px-6 text-[10px] font-black uppercase tracking-widest text-[#1A1830] border-none cursor-pointer whitespace-nowrap"
       >
-        <span className="vt-cta-fill" />
-        <span className="vt-cta-shine" />
-        {ripples.map((r) => (
-          <motion.span
-            key={r.id}
-            className="vt-ripple"
-            style={{ left: r.x, top: r.y }}
-            initial={{ scale: 0, opacity: 0.55 }}
-            animate={{ scale: r.to, opacity: 0 }}
-            transition={{ duration: 0.9, ease: [0.25, 1, 0.5, 1] }}
-            onAnimationComplete={() => setRipples((rs) => rs.filter((x) => x.id !== r.id))}
-          />
-        ))}
-        <span className="vt-labels vt-labels-light">{text}</span>
-        <span className="vt-labels vt-labels-dark">{text}</span>
-        <span className="vt-chip">
-          <span className="vt-chip-bg" />
-          <span className="vt-arrows">
-            <ArrowRight size={14} strokeWidth={2} />
-            <ArrowRight size={14} strokeWidth={2} />
-          </span>
-        </span>
-        <span className="vt-spin" />
-        <span className="vt-done">
-          <Check size={14} strokeWidth={2.4} /> Opening registration
-        </span>
-      </motion.span>
-      <span className="vt-sr">{phase === "busy" ? `Selecting the ${planName}` : `${label} with the ${planName}`}</span>
-    </button>
+        {label}
+      </GlassButton>
+    </div>
   );
 }
 
@@ -388,9 +288,6 @@ function PlanCard({
           <CtaButton
             label={ctaLabel}
             planName={plan.name}
-            selected={selected}
-            fine={fine}
-            reduce={reduce}
             index={index}
             onConfirm={confirm}
           />
@@ -613,7 +510,7 @@ const css = (filterId: string | null) => `
   background:linear-gradient(135deg,#6450FF 0%,#8C78FF 50%,#A596FF 100%);
 }
 .vt-stage *,.vt-stage *::before,.vt-stage *::after{box-sizing:border-box}
-.vt-stage button{font:inherit;color:inherit}
+.vt-stage .vt-billing{font:inherit;color:inherit}
 .vt-sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 
 /* backdrop */
@@ -728,67 +625,6 @@ const css = (filterId: string | null) => `
 .vt-odo-col{display:flex;flex-direction:column;transition:transform 1.05s var(--vt-expo)}
 .vt-odo-col>span{display:block;height:1.08em;line-height:1.08;text-align:center}
 .vt-per{margin-left:.08em;font-size:0.46em;font-weight:600;color:rgba(237,232,255,.78);letter-spacing:0}
-
-/* call to action: the button is a still hit area, the body leans and sinks */
-.vt-cta{position:relative;display:block;margin:auto 12px 12px;height:54px;padding:0;border:0;border-radius:999px;background:none;
-  cursor:pointer;touch-action:manipulation;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;-webkit-tap-highlight-color:transparent}
-.vt-cta[aria-disabled="true"]{cursor:default}
-.vt-cta.is-busy{cursor:progress}
-.vt-cta:focus{outline:0}
-.vt-cta:focus-visible .vt-cta-body{outline:2px solid var(--vt-cream);outline-offset:4px}
-.vt-cta::before{content:"";position:absolute;inset:8px 14px -6px;border-radius:inherit;pointer-events:none;
-  background:radial-gradient(60% 100% at 50% 100%,rgba(255,255,255,.32),transparent 70%);opacity:0;transition:opacity .6s var(--vt-ease)}
-.vt-cta.is-on::before,.vt-cta.is-busy::before,.vt-cta.is-done::before{opacity:1}
-.vt-cta-body{position:absolute;inset:0;display:block;overflow:hidden;border-radius:inherit;
-  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04) 60%),rgba(14,13,31,.62);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -1px 0 rgba(14,13,31,.45),0 12px 26px -12px rgba(14,13,31,.78)}
-.vt-cta-body::after{content:"";position:absolute;inset:0;z-index:6;border-radius:inherit;padding:1px;pointer-events:none;
-  background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.14) 50%,rgba(255,255,255,.3));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
-  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);opacity:.72;transition:opacity .4s var(--vt-ease)}
-.vt-cta:hover .vt-cta-body::after{opacity:1}
-.vt-cta-fill{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(180deg,#FFFFFF,#F5F3FF 75%,#EDE8FF);
-  box-shadow:inset 0 -2px 6px rgba(100,80,255,.08),inset 0 1px 0 #FFFFFF;transform:translateY(102%);transition:transform .65s var(--vt-ease)}
-.vt-cta.is-on .vt-cta-fill,.vt-cta.is-busy .vt-cta-fill,.vt-cta.is-done .vt-cta-fill{transform:none}
-.vt-cta-shine{position:absolute;top:0;bottom:0;left:0;width:45%;z-index:2;pointer-events:none;
-  background:linear-gradient(100deg,transparent,rgba(255,255,255,.24) 50%,transparent);transform:translateX(-160%) skewX(-18deg)}
-.vt-cta.is-on .vt-cta-shine{background:linear-gradient(100deg,transparent,rgba(255,255,255,.95) 50%,transparent)}
-.vt-cta:hover .vt-cta-shine{animation:vt-shine .95s var(--vt-ease)}
-@keyframes vt-shine{to{transform:translateX(330%) skewX(-18deg)}}
-.vt-labels{position:absolute;left:0;right:0;top:50%;z-index:3;height:1.6em;margin-top:-.8em;line-height:1.6em;display:grid;overflow:clip;
-  transition:opacity .4s var(--vt-ease),transform .55s var(--vt-ease)}
-.vt-labels>span{grid-area:1/1;place-self:center;transition:transform .55s var(--vt-ease)}
-.vt-labels>span+span{transform:translateY(110%)}
-.vt-cta:hover .vt-labels>span:first-child{transform:translateY(-110%)}
-.vt-cta:hover .vt-labels>span+span{transform:none}
-.vt-labels-light{color:var(--vt-cream)}
-.vt-labels-dark{color:var(--vt-ink);opacity:0}
-.vt-cta.is-on .vt-labels-light{opacity:0}
-.vt-cta.is-on .vt-labels-dark{opacity:1}
-.vt-chip{position:absolute;top:6px;bottom:6px;right:6px;z-index:4;aspect-ratio:1;display:grid;place-items:center;border-radius:50%;overflow:hidden;
-  transition:opacity .35s var(--vt-ease),transform .5s var(--vt-spring)}
-.vt-chip-bg{position:absolute;inset:0;border-radius:inherit;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18)}
-.vt-chip-bg::after{content:"";position:absolute;inset:-1px;border-radius:inherit;background:var(--vt-cream);transform:scale(0);transition:transform .5s var(--vt-spring)}
-.vt-cta:hover .vt-chip-bg::after{transform:none}
-.vt-cta.is-on .vt-chip-bg,.vt-cta.is-on .vt-chip-bg::after{background:var(--vt-ink);border-color:var(--vt-ink)}
-.vt-arrows{position:relative;width:14px;height:14px}
-.vt-arrows svg{position:absolute;inset:0;transition:transform .5s var(--vt-ease)}
-.vt-arrows svg:first-child{color:var(--vt-cream)}
-.vt-arrows svg+svg{color:var(--vt-ink);transform:translateX(-190%)}
-.vt-cta.is-on .vt-arrows svg{color:var(--vt-cream)}
-.vt-cta:hover .vt-arrows svg:first-child{transform:translateX(190%)}
-.vt-cta:hover .vt-arrows svg+svg{transform:none}
-.vt-spin{position:absolute;left:50%;top:50%;z-index:5;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;
-  border:2px solid rgba(14,13,31,.16);border-top-color:var(--vt-ink);opacity:0;transition:opacity .3s var(--vt-ease)}
-.vt-cta.is-busy .vt-spin{opacity:1;animation:vt-spin .7s linear infinite}
-.vt-done{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--vt-ink);
-  opacity:0;transform:translateY(100%);transition:opacity .45s var(--vt-ease),transform .55s var(--vt-spring)}
-.vt-done svg{transform:scale(0) rotate(-45deg);transition:transform .5s var(--vt-spring) .12s}
-.vt-cta.is-done .vt-done{opacity:1;transform:none}
-.vt-cta.is-done .vt-done svg{transform:none}
-.vt-cta.is-busy .vt-labels,.vt-cta.is-done .vt-labels{opacity:0!important;transform:translateY(-100%)}
-.vt-cta.is-busy .vt-chip,.vt-cta.is-done .vt-chip{opacity:0;transform:scale(.5)}
-.vt-ripple{position:absolute;z-index:2;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;pointer-events:none;background:rgba(100,80,255,.22)}
 
 /* billing switch */
 .vt-billing-row{position:relative;z-index:2;margin-top:clamp(20px,3vh,32px)}

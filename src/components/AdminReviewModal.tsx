@@ -641,7 +641,7 @@ export function AdminReviewModal({
             initial={{ scale: 0.95, opacity: 0, y: 15 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: 15 }}
-            className="relative w-full max-w-md bg-white rounded-[2rem] p-6 sm:p-7 border border-black/10 shadow-[0_40px_100px_-20px_rgba(0,0,0,0.25)] z-10 text-left space-y-4"
+            className="relative w-full max-w-md liquid-glass-modal rounded-[2rem] p-6 sm:p-7 z-10 text-left space-y-4"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -674,7 +674,7 @@ export function AdminReviewModal({
               type="button"
               disabled={isVerifyingGoogle}
               onClick={() => void handleVerifyAdminWithGoogle()}
-              className="w-full py-3 px-4 rounded-full bg-black text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer border-none flex items-center justify-center gap-2.5 disabled:opacity-60"
+              className="w-full py-3 px-4 rounded-full liquid-glass-btn-dark text-xs font-bold cursor-pointer flex items-center justify-center gap-2.5 disabled:opacity-60"
             >
               <GoogleIcon className="w-4 h-4 shrink-0" />
               {isVerifyingGoogle ? "Verifying..." : "Continue with Google"}
@@ -690,12 +690,19 @@ export function AdminReviewModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[110] bg-[#FFFFFF] text-black font-sans flex flex-col overflow-y-auto"
+          className="fixed inset-0 z-[110] isolate bg-[#F3F1FA] text-[#1A1830] font-sans flex flex-col overflow-y-auto"
         >
-          {/* Sticky White Header matching BusinessDashboard */}
-          <header className="bg-white border-b border-black/5 px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40 shadow-sm shrink-0">
+          {/* Subtle ambient color fields so frosted glass cards & sidebar visibly refract depth */}
+          <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+            <div className="absolute -top-32 -left-24 w-[34rem] h-[34rem] rounded-full bg-[#6450FF]/20 blur-[110px]" />
+            <div className="absolute top-[18%] -right-28 w-[32rem] h-[32rem] rounded-full bg-[#8C78FF]/22 blur-[120px]" />
+            <div className="absolute bottom-[-8rem] left-[28%] w-[36rem] h-[36rem] rounded-full bg-[#A596FF]/24 blur-[120px]" />
+          </div>
+
+          {/* Sticky Liquid Glass Header matching landing page & BusinessDashboard */}
+          <header className="liquid-glass-nav px-4 sm:px-8 py-3.5 sm:py-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 sticky top-0 z-40 shrink-0">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 bg-white border border-black/10 rounded-full flex items-center justify-center shadow-md overflow-hidden shrink-0">
+              <div className="w-10 h-10 liquid-glass-surface rounded-full flex items-center justify-center shadow-md overflow-hidden shrink-0">
                 <img
                   src="https://lh3.googleusercontent.com/d/1n1ZeKIMw-hAv5Fp_PhqPFt4begFn3kTH"
                   alt="Urban Dash"
@@ -751,9 +758,9 @@ export function AdminReviewModal({
             >
               <div className="pointer-events-auto w-full md:w-20 rounded-2xl md:rounded-[2.5rem] px-4 md:px-0 py-2 md:py-8 flex flex-row md:flex-col items-center justify-center md:justify-start gap-6 liquid-glass-premium h-14 md:h-auto md:min-h-[300px]">
                 {/* Admin Monogram Disk */}
-                <div className="hidden md:flex w-12 h-12 rounded-full bg-black items-center justify-center shadow-[0_10px_20px_rgba(0,0,0,0.15)] group relative shrink-0">
+                <div className="hidden md:flex w-12 h-12 rounded-full liquid-glass-btn-dark items-center justify-center group relative shrink-0">
                   <ShieldCheck size={20} className="text-white" />
-                  <span className="absolute left-16 top-1/2 -translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                  <span className="absolute left-16 top-1/2 -translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                     Admin Console
                   </span>
                 </div>
@@ -770,20 +777,20 @@ export function AdminReviewModal({
                         type="button"
                         onClick={() => setActiveTab(tab.id)}
                         aria-label={tab.label}
-                        className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer border-none ${
+                        className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all duration-300 relative group cursor-pointer ${
                           isActive
-                            ? "bg-black text-white shadow-md scale-105"
-                            : "bg-transparent text-black/40 hover:text-black hover:bg-black/5"
+                            ? "liquid-glass-btn-dark scale-105"
+                            : "bg-transparent border border-transparent text-[#1A1830]/45 hover:text-[#1A1830] hover:bg-white/55 hover:border-white/75"
                         }`}
                       >
                         <Icon size={18} />
-                        <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 bg-black text-white text-[10px] font-bold px-3 py-1.5 rounded-xl shadow-lg border border-white/10 whitespace-nowrap z-50">
+                        <span className="absolute bottom-16 left-1/2 -translate-x-1/2 md:bottom-auto md:left-16 md:top-1/2 md:-translate-y-1/2 scale-0 group-hover:scale-100 transition-all duration-200 liquid-glass-btn-dark text-[10px] font-bold px-3 py-1.5 rounded-xl whitespace-nowrap z-50">
                           {tab.label}
                         </span>
                         {tab.badge !== undefined && (
                           <span
-                            className={`absolute -top-1.5 -right-1.5 text-white text-[9px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white shadow-sm tabular-nums ${
-                              tab.id === "applications" ? "bg-amber-600" : "bg-black"
+                            className={`absolute -top-1.5 -right-1.5 text-white text-[9px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white/80 shadow-sm tabular-nums ${
+                              tab.id === "applications" ? "bg-amber-600/90 backdrop-blur-md" : "liquid-glass-btn-dark"
                             }`}
                           >
                             {tab.badge > 99 ? "99+" : tab.badge}
@@ -911,7 +918,7 @@ export function AdminReviewModal({
                           value={providerSearch}
                           onChange={(e) => setProviderSearch(e.target.value)}
                           placeholder="Search business, owner, email..."
-                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.03] border border-black/10 text-xs font-semibold text-black placeholder:text-black/35 focus:bg-white focus:outline-none focus:border-black"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl liquid-glass-input text-xs font-semibold text-[#1A1830] placeholder:text-[#1A1830]/40"
                         />
                       </div>
                     </div>
@@ -931,10 +938,10 @@ export function AdminReviewModal({
                           key={opt.key}
                           type="button"
                           onClick={() => setProviderFilter(opt.key)}
-                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
+                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
                             providerFilter === opt.key
-                              ? "bg-black text-white border-black shadow-sm"
-                              : "bg-white text-black/60 border-black/10 hover:bg-black/5 hover:text-black"
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830]"
                           }`}
                         >
                           {opt.label}
@@ -969,7 +976,7 @@ export function AdminReviewModal({
                             >
                               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                                 <div className="flex items-start gap-4 min-w-0 flex-1">
-                                  <div className="w-12 h-12 rounded-2xl bg-black text-white flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+                                  <div className="w-12 h-12 rounded-2xl liquid-glass-btn-dark flex items-center justify-center shrink-0 overflow-hidden">
                                     {prov.logoUrl || prov.profileImageUrl ? (
                                       <img
                                         src={prov.logoUrl || prov.profileImageUrl}
@@ -1050,7 +1057,7 @@ export function AdminReviewModal({
                                   <button
                                     type="button"
                                     onClick={() => setExpandedAdminProviderId(isExpanded ? null : prov.id)}
-                                    className="px-3.5 py-2 rounded-full border border-black/15 text-black text-[11px] font-bold hover:bg-black/5 cursor-pointer bg-white transition-colors"
+                                    className="px-3.5 py-2 rounded-full liquid-glass-btn text-[11px] font-bold cursor-pointer"
                                   >
                                     {isExpanded ? "Hide Details" : "Details"}
                                   </button>
@@ -1059,7 +1066,7 @@ export function AdminReviewModal({
                                     disabled={isBusy}
                                     title="Manually approve and activate business listing"
                                     onClick={() => void handleAdminApproval(prov.id, "approved")}
-                                    className="px-4 py-2 rounded-full bg-black text-white text-[11px] font-bold hover:bg-neutral-800 cursor-pointer border-none disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                                    className="px-4 py-2 rounded-full liquid-glass-btn-dark text-[11px] font-bold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                                   >
                                     {isBusy ? "Saving..." : "Approve"}
                                   </button>
@@ -1067,7 +1074,7 @@ export function AdminReviewModal({
                                     type="button"
                                     disabled={isBusy}
                                     onClick={() => void handleAdminApproval(prov.id, "rejected")}
-                                    className="px-3.5 py-2 rounded-full border border-red-200 text-red-600 text-[11px] font-bold hover:bg-red-50 cursor-pointer bg-white disabled:opacity-50 transition-colors"
+                                    className="px-3.5 py-2 rounded-full liquid-glass-btn-danger text-[11px] font-bold cursor-pointer disabled:opacity-50"
                                   >
                                     Reject
                                   </button>
@@ -1077,14 +1084,14 @@ export function AdminReviewModal({
                                         type="button"
                                         disabled={isBusy}
                                         onClick={() => void handleDeleteProvider(prov.id)}
-                                        className="px-3 py-2 rounded-full bg-red-600 text-white text-[11px] font-bold hover:bg-red-700 cursor-pointer border-none"
+                                        className="px-3 py-2 rounded-full liquid-glass-btn-danger-solid text-[11px] font-bold cursor-pointer"
                                       >
                                         Confirm Delete
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteProviderId(null)}
-                                        className="px-2.5 py-2 rounded-full border border-black/15 text-[11px] font-bold text-black/60 hover:text-black cursor-pointer bg-white"
+                                        className="px-2.5 py-2 rounded-full liquid-glass-btn text-[11px] font-bold text-[#1A1830]/70 hover:text-[#1A1830] cursor-pointer"
                                       >
                                         Cancel
                                       </button>
@@ -1093,7 +1100,7 @@ export function AdminReviewModal({
                                     <button
                                       type="button"
                                       onClick={() => setConfirmDeleteProviderId(prov.id)}
-                                      className="p-2 rounded-full border border-black/10 text-black/40 hover:text-red-600 hover:border-red-200 hover:bg-red-50 cursor-pointer bg-white transition-colors"
+                                      className="p-2 rounded-full liquid-glass-btn text-[#1A1830]/50 hover:text-red-600 cursor-pointer"
                                       title="Delete business"
                                       aria-label={`Delete ${prov.name}`}
                                     >
@@ -1163,7 +1170,7 @@ export function AdminReviewModal({
                                               confirmPaymentPaid: true
                                             })
                                           }
-                                          className="px-3 py-1.5 rounded-full bg-emerald-700 text-white text-[10px] font-bold hover:bg-emerald-800 cursor-pointer border-none disabled:opacity-50"
+                                          className="px-3 py-1.5 rounded-full liquid-glass-btn-success text-[10px] font-bold cursor-pointer disabled:opacity-50"
                                         >
                                           Approve &amp; Mark Paid
                                         </button>
@@ -1193,7 +1200,7 @@ export function AdminReviewModal({
                                               type="button"
                                               disabled={isBusy}
                                               onClick={() => void handleCancellationDecision(prov.id, "approved")}
-                                              className="px-3 py-1 rounded-full bg-red-700 text-white text-[10px] font-bold hover:bg-red-800 cursor-pointer border-none disabled:opacity-50"
+                                              className="px-3 py-1 rounded-full liquid-glass-btn-danger-solid text-[10px] font-bold cursor-pointer disabled:opacity-50"
                                             >
                                               Approve Cancellation
                                             </button>
@@ -1201,7 +1208,7 @@ export function AdminReviewModal({
                                               type="button"
                                               disabled={isBusy}
                                               onClick={() => void handleCancellationDecision(prov.id, "declined")}
-                                              className="px-3 py-1 rounded-full bg-white text-black text-[10px] font-bold hover:bg-neutral-100 cursor-pointer border border-black/15 disabled:opacity-50"
+                                              className="px-3 py-1 rounded-full liquid-glass-btn text-[10px] font-bold cursor-pointer disabled:opacity-50"
                                             >
                                               Decline
                                             </button>
@@ -1278,7 +1285,7 @@ export function AdminReviewModal({
                           value={paymentSearch}
                           onChange={(e) => setPaymentSearch(e.target.value)}
                           placeholder="Search email, payment ID, event..."
-                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.03] border border-black/10 text-xs font-semibold text-black placeholder:text-black/35 focus:bg-white focus:outline-none focus:border-black"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl liquid-glass-input text-xs font-semibold text-[#1A1830] placeholder:text-[#1A1830]/40"
                         />
                       </div>
                     </div>
@@ -1289,10 +1296,10 @@ export function AdminReviewModal({
                           key={key}
                           type="button"
                           onClick={() => setPaymentFilter(key)}
-                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold capitalize transition-all cursor-pointer border ${
+                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold capitalize transition-all cursor-pointer ${
                             paymentFilter === key
-                              ? "bg-black text-white border-black shadow-sm"
-                              : "bg-white text-black/60 border-black/10 hover:bg-black/5"
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830]"
                           }`}
                         >
                           {key}
@@ -1341,7 +1348,7 @@ export function AdminReviewModal({
                                   </span>
                                 )}
                                 {typeof wp.amount === "number" && (
-                                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-black text-white tabular-nums">
+                                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full liquid-glass-btn-dark tabular-nums">
                                     {wp.currency || "ZAR"} {wp.amount.toFixed(2)}
                                   </span>
                                 )}
@@ -1413,7 +1420,7 @@ export function AdminReviewModal({
                           value={bookingSearch}
                           onChange={(e) => setBookingSearch(e.target.value)}
                           placeholder="Search service, client, provider..."
-                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.03] border border-black/10 text-xs font-semibold text-black placeholder:text-black/35 focus:bg-white focus:outline-none focus:border-black"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl liquid-glass-input text-xs font-semibold text-[#1A1830] placeholder:text-[#1A1830]/40"
                         />
                       </div>
                     </div>
@@ -1433,10 +1440,10 @@ export function AdminReviewModal({
                           key={opt.key}
                           type="button"
                           onClick={() => setBookingFilter(opt.key)}
-                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer border ${
+                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
                             bookingFilter === opt.key
-                              ? "bg-black text-white border-black shadow-sm"
-                              : "bg-white text-black/60 border-black/10 hover:bg-black/5"
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830]"
                           }`}
                         >
                           {opt.label}
@@ -1542,7 +1549,7 @@ export function AdminReviewModal({
                           value={reviewSearch}
                           onChange={(e) => setReviewSearch(e.target.value)}
                           placeholder="Search provider, client, comment..."
-                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.03] border border-black/10 text-xs font-semibold text-black placeholder:text-black/35 focus:bg-white focus:outline-none focus:border-black"
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl liquid-glass-input text-xs font-semibold text-[#1A1830] placeholder:text-[#1A1830]/40"
                         />
                       </div>
                     </div>
