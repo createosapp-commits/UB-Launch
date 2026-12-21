@@ -140,14 +140,21 @@ function isAllowedCorsOrigin(origin: string, req: MapsServerRequest): boolean {
       }
     }
 
+    const extraOrigins = String(process.env.ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (extraOrigins.includes(parsed.origin)) {
+      return true;
+    }
+
     const hostname = parsed.hostname.toLowerCase();
     if (
       hostname === "urbandash.app" ||
       hostname === "www.urbandash.app" ||
       hostname === "localhost" ||
       hostname === "127.0.0.1" ||
-      hostname.endsWith(".vercel.app") ||
-      hostname.endsWith(".run.app")
+      (hostname.startsWith("urbandash") && hostname.endsWith(".vercel.app"))
     ) {
       return true;
     }

@@ -345,17 +345,16 @@ service cloud.firestore {
       allow create: if isValidId(messageId) && isValidMessage(incoming()) && (
         isAdmin()
         || (
-          isSignedIn() && (
-            ('senderId' in incoming() && incoming().senderId == request.auth.uid) ||
-            ('clientId' in incoming() && incoming().clientId == request.auth.uid) ||
-            ('providerId' in incoming() && isProviderDocOwner(incoming().providerId))
-          )
+          isSignedIn()
+          && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+          && isBookingActor(get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data)
         )
         || (
           incoming().senderType == 'client' &&
           'clientId' in incoming() &&
           isGuestBookingClientId(incoming().clientId) &&
-          exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+          exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+          get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().clientId
         )
       );
       allow update, delete: if false;
@@ -392,7 +391,21 @@ service cloud.firestore {
           isAdmin()
           || (
             incoming().clientId == request.auth.uid
-            && (!('bookingId' in incoming()) || exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)))
+            && (
+              !('bookingId' in incoming())
+              || (
+                exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+                && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerId == incoming().providerId
+                && (
+                  get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == request.auth.uid
+                  || (
+                    isVerifiedEmail()
+                    && 'clientEmail' in get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data
+                    && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientEmail == request.auth.token.email
+                  )
+                )
+              )
+            )
           )
         );
       allow update, delete: if false;
@@ -614,6 +627,7 @@ service cloud.firestore {
           incoming().total > 0 &&
           incoming().providerUid == request.auth.uid &&
           exists(/databases/$(database)/documents/bookings/$(incoming().bookingId)) &&
+          get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.providerId == incoming().providerId &&
           isProviderDocOwner(incoming().providerId)
         )
       );

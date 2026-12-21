@@ -932,9 +932,11 @@ export async function submitCancellationRequestInFirestore(
 
     // Notify administrator email via server-side mail endpoint (non-blocking if email service isn't configured yet)
     try {
+      const headers = await buildApiHeaders("business");
       await fetch("/api/subscription/cancellation-request", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
+        credentials: "include",
         body: JSON.stringify({
           businessId: safeId,
           businessName: provider.name || "Service Partner",

@@ -163,12 +163,10 @@ function rateLimiter(options: { max: number; windowMs: number; isAuthRoute?: boo
 function sanitizeInput(obj: any): any {
   if (typeof obj === "string") {
     return obj
-      .replace(/&/g, "&amp;")
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#x27;")
-      .replace(/\//g, "&#x2F;");
+      .trim();
   } else if (Array.isArray(obj)) {
     return obj.map(sanitizeInput);
   } else if (typeof obj === "object" && obj !== null) {
@@ -320,14 +318,21 @@ function isAllowedApiCorsOrigin(origin: string, req: Request): boolean {
       }
     }
 
+    const extraOrigins = String(process.env.ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (extraOrigins.includes(parsed.origin)) {
+      return true;
+    }
+
     const hostname = parsed.hostname.toLowerCase();
     return (
       hostname === "urbandash.app" ||
       hostname === "www.urbandash.app" ||
       hostname === "localhost" ||
       hostname === "127.0.0.1" ||
-      hostname.endsWith(".vercel.app") ||
-      hostname.endsWith(".run.app")
+      (hostname.startsWith("urbandash") && hostname.endsWith(".vercel.app"))
     );
   } catch {
     return false;
@@ -585,9 +590,10 @@ export function createBackendApp(): express.Express {
         return;
       }
 
-      const resolvedProviderId = sanitizeDocId(providerId || "") || `p-gen-${Date.now()}`;
+      const requestedProviderId = sanitizeDocId(providerId || "");
+      const resolvedProviderId = requestedProviderId || `p-gen-${Date.now()}`;
 
-      if (adminDb && password && !String(password).startsWith("sha256:")) {
+      if (adminDb) {
         try {
           const existingByEmail = await adminDb
             .collection("provider_credentials")
@@ -595,26 +601,72 @@ export function createBackendApp(): express.Express {
             .limit(1)
             .get();
 
-          if (!existingByEmail.empty && existingByEmail.docs[0].id !== resolvedProviderId) {
-            res.status(409).json({
-              error: "Conflict",
-              message: "An account with this business email already exists. Please sign in instead."
-            });
-            return;
+          const callerOwnsDoc = (data: Record<string, any> | undefined): boolean => {
+            if (!data) return false;
+            if (caller.firebase?.isAdmin) return true;
+            const docUid = String(data.firebaseUid || "").trim();
+            const docEmail = String(data.email || "").trim().toLowerCase();
+            if (verifiedUid && docUid && docUid === verifiedUid) return true;
+            if (caller.firebase?.email && docEmail && caller.firebase.email === docEmail) return true;
+            return false;
+          };
+
+          if (!existingByEmail.empty) {
+            const matchedCred = existingByEmail.docs[0];
+            if (matchedCred.id !== resolvedProviderId || !callerOwnsDoc(matchedCred.data())) {
+              res.status(409).json({
+                error: "Conflict",
+                message: "An account with this business email already exists. Please sign in instead."
+              });
+              return;
+            }
           }
 
-          await adminDb.collection("provider_credentials").doc(resolvedProviderId).set(
-            {
-              providerId: resolvedProviderId,
-              email,
-              ...(verifiedUid ? { firebaseUid: verifiedUid } : {}),
-              passwordHash: hashPasswordScrypt(password),
-              updatedAt: new Date().toISOString()
-            },
-            { merge: true }
-          );
+          if (requestedProviderId) {
+            const [credSnap, provSnap] = await Promise.all([
+              adminDb.collection("provider_credentials").doc(resolvedProviderId).get(),
+              adminDb.collection("providers").doc(resolvedProviderId).get()
+            ]);
+
+            if (credSnap.exists && !callerOwnsDoc(credSnap.data())) {
+              res.status(409).json({
+                error: "Conflict",
+                message: "This business account already exists. Please sign in instead."
+              });
+              return;
+            }
+            if (provSnap.exists) {
+              const pData = provSnap.data() || {};
+              const hasOwnerInfo = Boolean(pData.firebaseUid || pData.email);
+              if (hasOwnerInfo && !callerOwnsDoc(pData)) {
+                res.status(403).json({
+                  error: "Forbidden",
+                  message: "You do not have permission to register under an existing business ID."
+                });
+                return;
+              }
+            }
+          }
+
+          if (password && !String(password).startsWith("sha256:")) {
+            await adminDb.collection("provider_credentials").doc(resolvedProviderId).set(
+              {
+                providerId: resolvedProviderId,
+                email,
+                ...(verifiedUid ? { firebaseUid: verifiedUid } : {}),
+                passwordHash: hashPasswordScrypt(password),
+                updatedAt: new Date().toISOString()
+              },
+              { merge: true }
+            );
+          }
         } catch (err) {
           console.warn("Could not store server credential hash:", err);
+          res.status(503).json({
+            error: "ServiceUnavailable",
+            message: "Unable to verify business registration right now. Please try again shortly."
+          });
+          return;
         }
       }
 
@@ -677,25 +729,8 @@ export function createBackendApp(): express.Express {
           });
           return;
         }
-        const fallbackPid = sanitizeDocId(providerId || "");
+        const requestedPid = sanitizeDocId(providerId || "");
         if (!adminDb) {
-          if (fallbackPid) {
-            failedLoginsMap.delete(email);
-            const sessionToken = createSignedSession({
-              role: "business",
-              email,
-              providerId: fallbackPid,
-              name: caller.firebase.name || ""
-            });
-            setSessionCookieHeader(res, sessionToken);
-            res.status(200).json({
-              success: true,
-              providerId: fallbackPid,
-              message: "Firebase-verified business session established.",
-              token: sessionToken
-            });
-            return;
-          }
           res.status(503).json({
             error: "ServiceUnavailable",
             message: "Provider directory service is unavailable."
@@ -703,70 +738,79 @@ export function createBackendApp(): express.Express {
           return;
         }
         try {
-          const provSnap = await adminDb
-            .collection("providers")
-            .where("email", "==", email)
-            .limit(1)
-            .get();
-          if (!provSnap.empty) {
-            failedLoginsMap.delete(email);
-            const pDoc = provSnap.docs[0];
-            const resolvedPid = fallbackPid || pDoc.id;
-            const sessionToken = createSignedSession({
-              role: "business",
-              email,
-              providerId: resolvedPid,
-              name: String(pDoc.data()?.name || caller.firebase.name || "")
-            });
-            setSessionCookieHeader(res, sessionToken);
-            res.status(200).json({
-              success: true,
-              providerId: resolvedPid,
-              message: "Firebase-verified business session established.",
-              token: sessionToken
+          const ownsProvider = (data: Record<string, any> | undefined): boolean => {
+            if (!data) return false;
+            if (caller.firebase?.isAdmin) return true;
+            const docEmail = String(data.email || "").trim().toLowerCase();
+            const docUid = String(data.firebaseUid || "").trim();
+            return (
+              Boolean(docEmail && docEmail === email) ||
+              Boolean(caller.firebase?.uid && docUid && docUid === caller.firebase.uid)
+            );
+          };
+
+          let resolvedDoc: { id: string; data: Record<string, any> } | null = null;
+          if (requestedPid) {
+            const directSnap = await adminDb.collection("providers").doc(requestedPid).get();
+            if (directSnap.exists && ownsProvider(directSnap.data())) {
+              resolvedDoc = { id: directSnap.id, data: directSnap.data() || {} };
+            } else if (directSnap.exists) {
+              res.status(403).json({
+                error: "Forbidden",
+                message: "You do not have permission to access this business account."
+              });
+              return;
+            }
+          }
+
+          if (!resolvedDoc) {
+            const provByEmailSnap = await adminDb
+              .collection("providers")
+              .where("email", "==", email)
+              .limit(1)
+              .get();
+            if (!provByEmailSnap.empty) {
+              const pDoc = provByEmailSnap.docs[0];
+              resolvedDoc = { id: pDoc.id, data: pDoc.data() || {} };
+            }
+          }
+
+          if (!resolvedDoc && caller.firebase.uid) {
+            const provByUidSnap = await adminDb
+              .collection("providers")
+              .where("firebaseUid", "==", caller.firebase.uid)
+              .limit(1)
+              .get();
+            if (!provByUidSnap.empty) {
+              const pDoc = provByUidSnap.docs[0];
+              resolvedDoc = { id: pDoc.id, data: pDoc.data() || {} };
+            }
+          }
+
+          if (!resolvedDoc) {
+            res.status(404).json({
+              error: "NotFound",
+              message: "No matching provider account found for this email."
             });
             return;
           }
-          if (fallbackPid) {
-            failedLoginsMap.delete(email);
-            const sessionToken = createSignedSession({
-              role: "business",
-              email,
-              providerId: fallbackPid,
-              name: caller.firebase.name || ""
-            });
-            setSessionCookieHeader(res, sessionToken);
-            res.status(200).json({
-              success: true,
-              providerId: fallbackPid,
-              message: "Firebase-verified business session established.",
-              token: sessionToken
-            });
-            return;
-          }
-          res.status(404).json({
-            error: "NotFound",
-            message: "No matching provider account found for this email."
+
+          failedLoginsMap.delete(email);
+          const sessionToken = createSignedSession({
+            role: "business",
+            email,
+            providerId: resolvedDoc.id,
+            name: String(resolvedDoc.data?.name || caller.firebase.name || "")
+          });
+          setSessionCookieHeader(res, sessionToken);
+          res.status(200).json({
+            success: true,
+            providerId: resolvedDoc.id,
+            message: "Firebase-verified business session established.",
+            token: sessionToken
           });
           return;
         } catch (err: any) {
-          if (fallbackPid) {
-            failedLoginsMap.delete(email);
-            const sessionToken = createSignedSession({
-              role: "business",
-              email,
-              providerId: fallbackPid,
-              name: caller.firebase.name || ""
-            });
-            setSessionCookieHeader(res, sessionToken);
-            res.status(200).json({
-              success: true,
-              providerId: fallbackPid,
-              message: "Firebase-verified business session established.",
-              token: sessionToken
-            });
-            return;
-          }
           console.warn("Firebase partner session lookup warning:", err?.message || err);
           res.status(503).json({
             error: "ServiceUnavailable",
@@ -891,21 +935,41 @@ export function createBackendApp(): express.Express {
     }),
     async (req: Request, res: Response) => {
       const caller = await resolveCallerContext(req);
-      const email = caller.firebase?.email || String(req.body.email || "").trim().toLowerCase();
-      const clientId =
-        caller.firebase?.uid ||
-        sanitizeDocId(req.body.clientId || "") ||
-        `cust-${crypto.createHash("sha256").update(email).digest("hex").slice(0, 16)}`;
-      const name = String(req.body.name || caller.firebase?.name || "Customer").slice(0, 120);
+      const requestedClientId = sanitizeDocId(req.body.clientId || "");
+      const isGuestClientId = /^guest-[a-zA-Z0-9_-]{8,64}$/.test(requestedClientId);
 
-      const token = createSignedSession({
-        role: "customer",
-        email,
-        clientId,
-        name
+      if (caller.firebase && caller.firebase.email) {
+        const email = caller.firebase.email;
+        const clientId = caller.firebase.uid;
+        const name = String(req.body.name || caller.firebase.name || "Customer").slice(0, 120);
+        const token = createSignedSession({
+          role: "customer",
+          email,
+          clientId,
+          name
+        });
+        setSessionCookieHeader(res, token);
+        res.status(200).json({ success: true, token, clientId, email });
+        return;
+      }
+
+      if (isGuestClientId) {
+        const guestEmail = `${requestedClientId}@guest.urbandash.invalid`;
+        const token = createSignedSession({
+          role: "customer",
+          email: guestEmail,
+          clientId: requestedClientId,
+          name: "Guest User"
+        });
+        setSessionCookieHeader(res, token);
+        res.status(200).json({ success: true, token, clientId: requestedClientId, email: guestEmail });
+        return;
+      }
+
+      res.status(401).json({
+        error: "Unauthorized",
+        message: "Firebase authentication is required to establish a customer session."
       });
-      setSessionCookieHeader(res, token);
-      res.status(200).json({ success: true, token, clientId, email });
     }
   );
 
@@ -2028,9 +2092,38 @@ export function createBackendApp(): express.Express {
         }
       }
 
+      const ownsMatchedProvider = (() => {
+        if (caller.firebase?.isAdmin) return true;
+        if (!matchedProviderData) {
+          return Boolean(
+            caller.session?.role === "business" &&
+              caller.session.providerId &&
+              (!requestedProviderId || caller.session.providerId === requestedProviderId)
+          );
+        }
+        const docEmail = String(matchedProviderData.email || "").trim().toLowerCase();
+        const docUid = String(matchedProviderData.firebaseUid || "").trim();
+        if (caller.session?.role === "business" && caller.session.providerId === matchedDocId) return true;
+        if (caller.firebase?.uid && docUid && docUid === caller.firebase.uid) return true;
+        if (caller.firebase?.email && docEmail && docEmail === caller.firebase.email) return true;
+        return false;
+      })();
+
+      if (!ownsMatchedProvider) {
+        res.status(403).json({
+          success: false,
+          message: "You do not have permission to cancel this business subscription."
+        });
+        return;
+      }
+
       const memCache = verifiedWhopByEmail.get(callerEmail);
-      let membershipId =
-        bodyMembershipId || String(matchedProviderData?.whopMembershipId || memCache?.whopMembershipId || "").trim();
+      const trustedMembershipId = String(
+        matchedProviderData?.whopMembershipId || memCache?.whopMembershipId || ""
+      ).trim();
+      let membershipId = caller.firebase?.isAdmin
+        ? bodyMembershipId || trustedMembershipId
+        : trustedMembershipId || (bodyMembershipId && bodyMembershipId === trustedMembershipId ? bodyMembershipId : "");
       let periodEndIso =
         normalizeWhopTimestampToIso(
           matchedProviderData?.subscriptionEndDate ||
@@ -2190,14 +2283,47 @@ export function createBackendApp(): express.Express {
         }
       }
 
-      if (existingBooking && !caller.firebase?.isAdmin && caller.session?.providerId) {
-        if (existingBooking.providerId && existingBooking.providerId !== caller.session.providerId) {
+      if (existingBooking && !caller.firebase?.isAdmin) {
+        const bookingProviderId = String(existingBooking.providerId || "").trim();
+        let isAuthorizedProviderOwner = Boolean(
+          caller.session?.role === "business" &&
+            caller.session.providerId &&
+            bookingProviderId &&
+            caller.session.providerId === bookingProviderId
+        );
+
+        if (!isAuthorizedProviderOwner && caller.firebase && bookingProviderId && adminDb) {
+          try {
+            const provSnap = await adminDb.collection("providers").doc(bookingProviderId).get();
+            if (provSnap.exists) {
+              const pData = provSnap.data() || {};
+              const docEmail = String(pData.email || "").trim().toLowerCase();
+              const docUid = String(pData.firebaseUid || "").trim();
+              if (
+                (caller.firebase.uid && docUid && docUid === caller.firebase.uid) ||
+                (caller.firebase.email && docEmail && docEmail === caller.firebase.email)
+              ) {
+                isAuthorizedProviderOwner = true;
+              }
+            }
+          } catch (fsErr: any) {
+            console.warn("Booking status owner check warning:", fsErr?.message || fsErr);
+          }
+        }
+
+        if (!isAuthorizedProviderOwner) {
           res.status(403).json({
             error: "Forbidden",
             message: "You do not have permission to modify another business's booking."
           });
           return;
         }
+      } else if (!existingBooking && !caller.firebase?.isAdmin && caller.session?.role !== "business") {
+        res.status(403).json({
+          error: "Forbidden",
+          message: "Business ownership verification is required to update booking status."
+        });
+        return;
       }
 
       if (nextStatus === "in_progress") {
@@ -2259,22 +2385,64 @@ export function createBackendApp(): express.Express {
   );
 
   // --- API 8: CANCELLATION REQUEST EMAIL ---
-  app.post("/api/subscription/cancellation-request", async (req: Request, res: Response) => {
-    try {
-      const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, any>;
-      const businessId = String(body.businessId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
-      const businessName = String(body.businessName || "Unknown Business").trim().slice(0, 120);
-      const businessEmail = String(body.businessEmail || "").trim().toLowerCase().slice(0, 128);
-      const ownerName = String(body.ownerName || "").trim().slice(0, 100);
-      const reason = String(body.reason || "").trim().slice(0, 1000);
-      const requestedAt = String(body.requestedAt || new Date().toISOString()).trim().slice(0, 60);
+  app.post(
+    "/api/subscription/cancellation-request",
+    rateLimiter({ max: 10, windowMs: 15 * 60 * 1000 }),
+    async (req: Request, res: Response) => {
+      try {
+        const caller = await resolveCallerContext(req);
+        if (!caller.firebase && caller.session?.role !== "business") {
+          return res.status(401).json({
+            ok: false,
+            error: "Authentication is required to submit a cancellation request."
+          });
+        }
 
-      if (!businessId || reason.length < 5) {
-        return res.status(400).json({
-          ok: false,
-          error: "A valid business ID and cancellation reason (at least 5 characters) are required."
-        });
-      }
+        const body = (req.body && typeof req.body === "object" ? req.body : {}) as Record<string, any>;
+        const businessId = String(body.businessId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+        let businessName = String(body.businessName || "Unknown Business").trim().slice(0, 120);
+        let businessEmail = String(body.businessEmail || "").trim().toLowerCase().slice(0, 128);
+        let ownerName = String(body.ownerName || "").trim().slice(0, 100);
+        const reason = String(body.reason || "").trim().slice(0, 1000);
+        const requestedAt = String(body.requestedAt || new Date().toISOString()).trim().slice(0, 60);
+
+        if (!businessId || reason.length < 5) {
+          return res.status(400).json({
+            ok: false,
+            error: "A valid business ID and cancellation reason (at least 5 characters) are required."
+          });
+        }
+
+        if (!caller.firebase?.isAdmin) {
+          let isOwner = Boolean(
+            caller.session?.role === "business" && caller.session.providerId === businessId
+          );
+          if (adminDb) {
+            const pSnap = await adminDb.collection("providers").doc(businessId).get();
+            if (pSnap.exists) {
+              const pData = pSnap.data() || {};
+              const docEmail = String(pData.email || "").trim().toLowerCase();
+              const docUid = String(pData.firebaseUid || "").trim();
+              if (
+                (caller.firebase?.uid && docUid && docUid === caller.firebase.uid) ||
+                (caller.firebase?.email && docEmail && docEmail === caller.firebase.email)
+              ) {
+                isOwner = true;
+              }
+              if (isOwner) {
+                businessName = String(pData.name || businessName).trim().slice(0, 120);
+                ownerName = String(pData.ownerName || ownerName).trim().slice(0, 100);
+                businessEmail = String(docEmail || businessEmail).trim().toLowerCase().slice(0, 128);
+              }
+            }
+          }
+          if (!isOwner) {
+            return res.status(403).json({
+              ok: false,
+              error: "You do not have permission to submit a cancellation request for this business."
+            });
+          }
+        }
 
       const recipientEmail = String(
         process.env.CANCELLATION_REQUEST_EMAIL || ADMIN_EMAIL

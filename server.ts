@@ -28,9 +28,14 @@ async function startServer() {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     console.error("Unhandled Express error:", err?.message || err);
     if (!res.headersSent) {
-      res.status(err?.status || 500).json({
-        error: "Internal Server Error",
-        message: err?.message || "An unexpected error occurred."
+      const status = typeof err?.status === "number" ? err.status : 500;
+      const safeMessage =
+        process.env.NODE_ENV === "production" && status >= 500
+          ? "An unexpected error occurred."
+          : err?.message || "An unexpected error occurred.";
+      res.status(status).json({
+        error: status >= 500 ? "Internal Server Error" : "Request Error",
+        message: safeMessage
       });
     }
   });
