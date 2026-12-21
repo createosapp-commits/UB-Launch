@@ -15,6 +15,7 @@ import {
   Search,
   ShieldCheck,
   Star,
+  Store,
   Trash2,
   User,
   X
@@ -28,6 +29,7 @@ import {
   getProvidersFromFirestore,
   getReviewsFromFirestore,
   getWhopPaymentsFromFirestore,
+  isBusinessSubscriptionActive,
   isVerifiedAdminUser,
   signInWithGoogleAccount,
   updateProviderApprovalInFirestore,
@@ -45,8 +47,9 @@ interface AdminReviewModalProps {
   onAdminVerified?: (user: FirebaseUser) => void;
 }
 
-type AdminTab = "applications" | "payments" | "bookings" | "reviews";
+type AdminTab = "applications" | "active" | "payments" | "bookings" | "reviews";
 type ApplicationFilter = "all" | "pending" | "paid" | "unpaid" | "approved" | "rejected";
+type ActiveAvailabilityFilter = "all" | "online" | "busy" | "offline";
 type PaymentFilter = "all" | "paid" | "failed" | "other";
 type BookingFilter = "all" | "pending" | "accepted" | "in_progress" | "completed" | "cancelled";
 
@@ -72,6 +75,9 @@ export function AdminReviewModal({
   // Filters & search
   const [providerFilter, setProviderFilter] = useState<ApplicationFilter>("all");
   const [providerSearch, setProviderSearch] = useState("");
+  const [activeAvailabilityFilter, setActiveAvailabilityFilter] = useState<ActiveAvailabilityFilter>("all");
+  const [activeBusinessSearch, setActiveBusinessSearch] = useState("");
+  const [expandedActiveBusinessId, setExpandedActiveBusinessId] = useState<string | null>(null);
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>("all");
   const [paymentSearch, setPaymentSearch] = useState("");
   const [bookingFilter, setBookingFilter] = useState<BookingFilter>("all");
@@ -539,6 +545,86 @@ export function AdminReviewModal({
     });
   }, [enrichedProviders, providerFilter, providerSearch]);
 
+  // Active businesses (approved + active subscription per isBusinessSubscriptionActive)
+  const activeBusinesses = useMemo(() => {
+    const bookingsByProvider = new Map<string, { total: number; active: number; completed: number }>();
+    for (const b of adminBookings) {
+      const key = b.providerId || "";
+      if (!key) continue;
+      const entry = bookingsByProvider.get(key) || { total: 0, active: 0, completed: 0 };
+      entry.total += 1;
+      if (b.status === "pending" || b.status === "accepted" || b.status === "in_progress") {
+        entry.active += 1;
+      } else if (b.status === "completed") {
+        entry.completed += 1;
+      }
+      bookingsByProvider.set(key, entry);
+    }
+
+    const reviewsByProvider = new Map<string, { count: number; sum: number }>();
+    for (const r of adminReviews) {
+      const key = r.providerId || "";
+      if (!key) continue;
+      const entry = reviewsByProvider.get(key) || { count: 0, sum: 0 };
+      entry.count += 1;
+      entry.sum += Number(r.rating) || 0;
+      reviewsByProvider.set(key, entry);
+    }
+
+    return enrichedProviders
+      .filter(({ prov }) => isBusinessSubscriptionActive(prov))
+      .map(({ prov, payment }) => {
+        const availability: "online" | "busy" | "offline" = prov.isOffline
+          ? "offline"
+          : prov.isBusy
+            ? "busy"
+            : "online";
+        const bookingTotals = bookingsByProvider.get(prov.id) || { total: 0, active: 0, completed: 0 };
+        const revTotals = reviewsByProvider.get(prov.id);
+        const reviewCount = revTotals ? revTotals.count : prov.reviewCount || 0;
+        const avgRating = revTotals && revTotals.count > 0 ? revTotals.sum / revTotals.count : prov.rating || 0;
+        return {
+          prov,
+          payment,
+          availability,
+          totalBookings: bookingTotals.total,
+          activeBookings: bookingTotals.active,
+          completedBookings: bookingTotals.completed,
+          reviewCount,
+          avgRating
+        };
+      });
+  }, [enrichedProviders, adminBookings, adminReviews]);
+
+  const activeStats = useMemo(() => {
+    const total = activeBusinesses.length;
+    const online = activeBusinesses.filter((b) => b.availability === "online").length;
+    const busy = activeBusinesses.filter((b) => b.availability === "busy").length;
+    const offline = activeBusinesses.filter((b) => b.availability === "offline").length;
+    return { total, online, busy, offline };
+  }, [activeBusinesses]);
+
+  const filteredActiveBusinesses = useMemo(() => {
+    const q = activeBusinessSearch.trim().toLowerCase();
+    return activeBusinesses.filter((item) => {
+      if (activeAvailabilityFilter !== "all" && item.availability !== activeAvailabilityFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return [
+        item.prov.name,
+        item.prov.ownerName,
+        item.prov.email,
+        item.prov.phone,
+        item.prov.category,
+        item.prov.address,
+        item.payment.reference
+      ]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q));
+    });
+  }, [activeBusinesses, activeAvailabilityFilter, activeBusinessSearch]);
+
   // Payment metrics & filtering
   const paymentStats = useMemo(() => {
     const paid = adminWhopPayments.filter((p) => p.paymentStatus === "paid").length;
@@ -619,7 +705,8 @@ export function AdminReviewModal({
   }, [adminReviews, reviewSearch]);
 
   const tabItems: Array<{ id: AdminTab; label: string; icon: typeof Building2; badge?: number }> = [
-    { id: "applications", label: "Businesses", icon: Building2, badge: pendingCount > 0 ? pendingCount : undefined },
+    { id: "applications", label: "Applications", icon: Building2, badge: pendingCount > 0 ? pendingCount : undefined },
+    { id: "active", label: "Active Businesses", icon: Store, badge: activeStats.total > 0 ? activeStats.total : undefined },
     { id: "payments", label: "Whop Payments", icon: CreditCard },
     { id: "bookings", label: "Bookings", icon: Calendar, badge: bookingStats.active > 0 ? bookingStats.active : undefined },
     { id: "reviews", label: "Reviews", icon: Star }
@@ -767,7 +854,7 @@ export function AdminReviewModal({
 
                 <div className="hidden md:block w-8 h-[1px] bg-black/10 my-1 shrink-0" />
 
-                <div className="flex flex-row md:flex-col gap-4 md:gap-6 justify-around md:justify-start items-center shrink-0 w-full md:w-auto">
+                <div className="flex flex-row md:flex-col gap-2 sm:gap-4 md:gap-5 justify-around md:justify-start items-center shrink-0 w-full md:w-auto">
                   {tabItems.map((tab) => {
                     const Icon = tab.icon;
                     const isActive = activeTab === tab.id;
@@ -790,7 +877,11 @@ export function AdminReviewModal({
                         {tab.badge !== undefined && (
                           <span
                             className={`absolute -top-1.5 -right-1.5 text-white text-[9px] font-bold w-5 h-5 rounded-full flex items-center justify-center border-2 border-white/80 shadow-sm tabular-nums ${
-                              tab.id === "applications" ? "bg-amber-600/90 backdrop-blur-md" : "liquid-glass-btn-dark"
+                              tab.id === "applications"
+                                ? "bg-amber-600/90 backdrop-blur-md"
+                                : tab.id === "active"
+                                  ? "bg-emerald-600/90 backdrop-blur-md"
+                                  : "liquid-glass-btn-dark"
                             }`}
                           >
                             {tab.badge > 99 ? "99+" : tab.badge}
@@ -1231,6 +1322,339 @@ export function AdminReviewModal({
                             </div>
                           );
                         })
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* 1B. ACTIVE BUSINESSES TAB */}
+                {activeTab === "active" && (
+                  <motion.div
+                    key="admin-tab-active"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.22 }}
+                    className="space-y-6"
+                  >
+                    {/* Bento KPI Row */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setActiveAvailabilityFilter("all")}
+                        className="liquid-glass-premium p-5 rounded-3xl space-y-1.5 relative overflow-hidden text-left cursor-pointer border-none hover:shadow-md transition-shadow"
+                      >
+                        <span className="text-[11px] font-semibold text-black/50 block">Active Businesses</span>
+                        <span className="text-3xl font-black text-black block tabular-nums">
+                          {activeStats.total}
+                        </span>
+                        <p className="text-[11px] text-black/50 font-medium">Approved &amp; subscribed</p>
+                        <div className="absolute right-4 bottom-4 w-10 h-10 bg-black/5 rounded-full flex items-center justify-center pointer-events-none">
+                          <Store size={16} className="text-black/45" />
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveAvailabilityFilter("online")}
+                        className="liquid-glass-premium p-5 rounded-3xl space-y-1.5 relative overflow-hidden text-left cursor-pointer border-none hover:shadow-md transition-shadow"
+                      >
+                        <span className="text-[11px] font-semibold text-black/50 block">Online Now</span>
+                        <span className="text-3xl font-black text-emerald-700 block tabular-nums">
+                          {activeStats.online}
+                        </span>
+                        <p className="text-[11px] text-emerald-700 font-semibold">Accepting bookings</p>
+                        <div className="absolute right-4 bottom-4 w-10 h-10 bg-emerald-50 rounded-full flex items-center justify-center pointer-events-none">
+                          <CheckCircle2 size={16} className="text-emerald-600" />
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveAvailabilityFilter("busy")}
+                        className="liquid-glass-premium p-5 rounded-3xl space-y-1.5 relative overflow-hidden text-left cursor-pointer border-none hover:shadow-md transition-shadow"
+                      >
+                        <span className="text-[11px] font-semibold text-black/50 block">Currently Busy</span>
+                        <span className="text-3xl font-black text-amber-700 block tabular-nums">
+                          {activeStats.busy}
+                        </span>
+                        <p className="text-[11px] text-amber-700 font-semibold">On active jobs</p>
+                        <div className="absolute right-4 bottom-4 w-10 h-10 bg-amber-50 rounded-full flex items-center justify-center pointer-events-none">
+                          <Clock size={16} className="text-amber-600" />
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveAvailabilityFilter("offline")}
+                        className="liquid-glass-premium p-5 rounded-3xl space-y-1.5 relative overflow-hidden text-left cursor-pointer border-none hover:shadow-md transition-shadow"
+                      >
+                        <span className="text-[11px] font-semibold text-black/50 block">Offline</span>
+                        <span className="text-3xl font-black text-black/65 block tabular-nums">
+                          {activeStats.offline}
+                        </span>
+                        <p className="text-[11px] text-black/50 font-medium">Temporarily unavailable</p>
+                        <div className="absolute right-4 bottom-4 w-10 h-10 bg-black/5 rounded-full flex items-center justify-center pointer-events-none">
+                          <Building2 size={16} className="text-black/40" />
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Section Header, Search & Availability Filters */}
+                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-lg font-black tracking-tight text-black font-heading">
+                          Active Businesses
+                        </h2>
+                        <p className="text-xs text-black/50 font-medium">
+                          Live approved service providers with active subscriptions visible to customers on UrbanDash.
+                        </p>
+                      </div>
+                      <div className="relative w-full lg:w-72">
+                        <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-black/35" />
+                        <input
+                          type="text"
+                          value={activeBusinessSearch}
+                          onChange={(e) => setActiveBusinessSearch(e.target.value)}
+                          placeholder="Search active business, owner, area..."
+                          className="w-full pl-9 pr-4 py-2.5 rounded-2xl liquid-glass-input text-xs font-semibold text-[#1A1830] placeholder:text-[#1A1830]/40"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { key: "all", label: `All Active (${activeStats.total})` },
+                          { key: "online", label: `Online (${activeStats.online})` },
+                          { key: "busy", label: `Busy (${activeStats.busy})` },
+                          { key: "offline", label: `Offline (${activeStats.offline})` }
+                        ] as Array<{ key: ActiveAvailabilityFilter; label: string }>
+                      ).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setActiveAvailabilityFilter(opt.key)}
+                          className={`px-3.5 py-2 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                            activeAvailabilityFilter === opt.key
+                              ? "liquid-glass-btn-dark"
+                              : "liquid-glass-btn text-[#1A1830]/70 hover:text-[#1A1830]"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Active Businesses List */}
+                    <div className="space-y-4">
+                      {isAdminLoading ? (
+                        <div className="liquid-glass-premium p-12 rounded-3xl text-center">
+                          <p className="text-xs font-semibold text-black/50">
+                            Loading active businesses from Firestore...
+                          </p>
+                        </div>
+                      ) : filteredActiveBusinesses.length === 0 ? (
+                        <div className="liquid-glass-premium p-12 rounded-3xl text-center space-y-1.5">
+                          <p className="text-xs font-semibold text-black/60">
+                            {activeStats.total === 0
+                              ? "No businesses are currently active."
+                              : "No active businesses match your current filter."}
+                          </p>
+                          <p className="text-[11px] text-black/45">
+                            Businesses appear here once approved with an active subscription.
+                          </p>
+                        </div>
+                      ) : (
+                        filteredActiveBusinesses.map(
+                          ({
+                            prov,
+                            payment,
+                            availability,
+                            totalBookings,
+                            activeBookings,
+                            completedBookings,
+                            reviewCount,
+                            avgRating
+                          }) => {
+                            const isExpanded = expandedActiveBusinessId === prov.id;
+                            const isBusyAction = adminActionBusyId === prov.id;
+
+                            return (
+                              <div
+                                key={prov.id}
+                                className="p-4 sm:p-6 liquid-glass-premium rounded-3xl space-y-4 transition-all"
+                              >
+                                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                                  <div className="flex items-start gap-4 min-w-0 flex-1">
+                                    <div className="w-12 h-12 rounded-2xl liquid-glass-btn-dark flex items-center justify-center shrink-0 overflow-hidden">
+                                      {prov.logoUrl || prov.profileImageUrl ? (
+                                        <img
+                                          src={prov.logoUrl || prov.profileImageUrl}
+                                          alt={prov.name}
+                                          className="w-full h-full object-cover"
+                                        />
+                                      ) : (
+                                        <span className="font-black text-base font-heading">
+                                          {prov.name.slice(0, 1).toUpperCase()}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1.5">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-black text-sm sm:text-base text-black font-heading truncate">
+                                          {prov.name}
+                                        </span>
+                                        <span
+                                          className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full ${
+                                            availability === "online"
+                                              ? "bg-emerald-100 text-emerald-800"
+                                              : availability === "busy"
+                                                ? "bg-amber-100 text-amber-800"
+                                                : "bg-black/8 text-black/60"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                              availability === "online"
+                                                ? "bg-emerald-500"
+                                                : availability === "busy"
+                                                  ? "bg-amber-500"
+                                                  : "bg-black/40"
+                                            }`}
+                                          />
+                                          {availability}
+                                        </span>
+                                        <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                          {payment.state === "paid" ? "Whop Paid" : "Sub Active"}
+                                        </span>
+                                        <span className="text-[10px] font-bold capitalize px-2.5 py-0.5 rounded-full bg-black/5 text-black/65">
+                                          {prov.category}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-black/60 font-medium">
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <User size={12} className="text-black/40" />
+                                          {prov.ownerName || "Owner"}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <Mail size={12} className="text-black/40" />
+                                          {prov.email || "No email"}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <Phone size={12} className="text-black/40" />
+                                          {prov.phone || "No phone"}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-black/50 font-medium">
+                                        <span className="inline-flex items-center gap-1">
+                                          <MapPin size={11} className="text-black/35" />
+                                          {prov.address || "Address not pinned"}
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 tabular-nums">
+                                          <Star size={11} className="fill-amber-500 text-amber-500" />
+                                          {reviewCount > 0 ? `${avgRating.toFixed(1)} (${reviewCount})` : "No reviews"}
+                                        </span>
+                                        <span className="tabular-nums">
+                                          {totalBookings} booking{totalBookings === 1 ? "" : "s"}
+                                          {activeBookings > 0 ? ` (${activeBookings} active)` : ""}
+                                          {completedBookings > 0 ? ` • ${completedBookings} completed` : ""}
+                                        </span>
+                                        <span className="tabular-nums font-semibold text-black/70">
+                                          {formatZar(prov.priceHour || 0)}/hr
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedActiveBusinessId(isExpanded ? null : prov.id)
+                                      }
+                                      className="px-3.5 py-2 rounded-full liquid-glass-btn text-[11px] font-bold cursor-pointer"
+                                    >
+                                      {isExpanded ? "Hide Details" : "Details"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isBusyAction}
+                                      onClick={() => void handleAdminApproval(prov.id, "rejected")}
+                                      className="px-3.5 py-2 rounded-full liquid-glass-btn-danger text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                      title="Suspend listing and remove from live map"
+                                    >
+                                      {isBusyAction ? "Saving..." : "Deactivate"}
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {isExpanded && (
+                                  <div className="pt-4 border-t border-black/8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs text-black/70">
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Document ID
+                                      </span>
+                                      <span className="font-mono text-[11px] text-black break-all">
+                                        {prov.id}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Coordinates &amp; Radius
+                                      </span>
+                                      <span className="font-medium text-black tabular-nums">
+                                        {typeof prov.lat === "number" && typeof prov.lng === "number"
+                                          ? `${prov.lat.toFixed(4)}, ${prov.lng.toFixed(4)}`
+                                          : "Not pinned"}
+                                        {prov.serviceRadiusKm ? ` • ${prov.serviceRadiusKm} km` : ""}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Approved
+                                      </span>
+                                      <span className="font-medium text-black">
+                                        {prov.approvedAt ? formatDateTime(prov.approvedAt) : formatDate(prov.applicationDate || prov.createdAt, prov.id)}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Subscription Status
+                                      </span>
+                                      <span className="font-medium text-black capitalize">
+                                        {payment.subscriptionStatus || prov.subscriptionStatus || "active"}
+                                        {prov.nextBillingDate
+                                          ? ` • Renews ${formatDate(prov.nextBillingDate)}`
+                                          : prov.subscriptionEndDate
+                                            ? ` • Ends ${formatDate(prov.subscriptionEndDate)}`
+                                            : ""}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Payment Reference
+                                      </span>
+                                      <span className="font-mono text-[11px] text-black break-all">
+                                        {payment.reference}
+                                      </span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-black/40 block">
+                                        Banking Details
+                                      </span>
+                                      <span className="font-medium text-black">
+                                        {prov.hasBankingDetails ? "Configured" : "Not provided"}
+                                      </span>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
+                        )
                       )}
                     </div>
                   </motion.div>
