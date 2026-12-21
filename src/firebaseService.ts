@@ -25,6 +25,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  browserPopupRedirectResolver,
   User 
 } from "firebase/auth";
 import { db, auth, handleFirestoreError, OperationType } from "./firebaseClient";
@@ -458,10 +459,43 @@ function formatGoogleSignInError(err: any): { error: string; code: string } {
       error: "Google sign-in is not enabled in Firebase Authentication settings."
     };
   }
+  const rawMessage = String(err?.message || "");
+  if (rawMessage.includes("Pending promise was never set") || rawMessage.includes("INTERNAL ASSERTION FAILED")) {
+    return {
+      code: "auth/cancelled-popup-request",
+      error: "Google sign-in was interrupted. Please try again and keep the pop-up window open until it finishes."
+    };
+  }
   return {
     code,
-    error: err?.message || "Google sign-in failed. Please try again."
+    error: rawMessage || "Google sign-in failed. Please try again."
   };
+}
+
+let popupAssertionGuardInstalled = false;
+
+/**
+ * Firebase Auth v12.13.0 has a known race in `_PopupOperation.onAuthEvent` where
+ * closing the popup window can reject and clear `pendingPromise` before the async
+ * IDP token exchange callback finishes, causing a fire-and-forget unhandled
+ * rejection ("INTERNAL ASSERTION FAILED: Pending promise was never set").
+ * Intercept only that exact internal race so real errors still surface normally.
+ */
+function ensureFirebasePopupAssertionGuard(): void {
+  if (popupAssertionGuardInstalled || typeof window === "undefined") return;
+  popupAssertionGuardInstalled = true;
+  window.addEventListener("unhandledrejection", (event) => {
+    const reason: any = event?.reason;
+    const message = String(reason?.message || reason || "");
+    const stack = String(reason?.stack || "");
+    const isFirebasePopupAssertion =
+      message.includes("Pending promise was never set") &&
+      (stack.includes("_PopupOperation") || stack.includes("firebase_auth") || stack.includes("@firebase/auth"));
+    if (isFirebasePopupAssertion) {
+      event.preventDefault();
+      console.warn("Recovered from interrupted Firebase Auth popup event:", message);
+    }
+  });
 }
 
 let memoizedRedirectOutcomePromise: Promise<GoogleRedirectOutcome | null> | null = null;
@@ -480,11 +514,16 @@ export function consumeGoogleRedirectResult(): Promise<GoogleRedirectOutcome | n
 
   memoizedRedirectOutcomePromise = (async () => {
     const savedCtx = peekGoogleRedirectContext();
+    // Avoid calling getRedirectResult unconditionally on every page load (especially in iframes)
+    // because eagerly attaching AuthEventManager listeners can race with signInWithPopup.
+    if (!savedCtx || isFramedWindow()) {
+      return null;
+    }
     try {
       if (typeof (auth as any).authStateReady === "function") {
         await (auth as any).authStateReady().catch(() => {});
       }
-      const result = await getRedirectResult(auth);
+      const result = await getRedirectResult(auth, browserPopupRedirectResolver);
       if (result?.user) {
         clearGoogleRedirectContext();
         return {
@@ -531,18 +570,18 @@ export async function signInWithGoogleAccount(options?: {
     return inFlightGoogleSignInPromise;
   }
 
+  ensureFirebasePopupAssertionGuard();
+
   inFlightGoogleSignInPromise = (async (): Promise<GoogleAuthResult> => {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
 
     const startRedirect = async (): Promise<GoogleAuthResult> => {
-      if (options?.flow) {
-        saveGoogleRedirectContext({
-          flow: options.flow,
-          triggerBookingAfter: options.triggerBookingAfter
-        });
-      }
-      await signInWithRedirect(auth, provider);
+      saveGoogleRedirectContext({
+        flow: options?.flow || "customer",
+        triggerBookingAfter: options?.triggerBookingAfter
+      });
+      await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return { user: null, redirected: true };
     };
 
@@ -569,7 +608,7 @@ export async function signInWithGoogleAccount(options?: {
     }
 
     try {
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
       return { user: result.user };
     } catch (err: any) {
       const code = String(err?.code || "");

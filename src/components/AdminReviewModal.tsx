@@ -268,6 +268,44 @@ export function AdminReviewModal({
     });
   };
 
+  const buildBusinessWelcomeGmailUrl = (prov: BusinessProvider): string => {
+    const recipient = String(prov.email || "").trim();
+    const ownerName = String(prov.ownerName || "").trim() || "Business Owner";
+    const businessName = String(prov.name || "").trim() || "your business";
+    const subject = "Congratulations! Your Business Has Been Approved on UrbanDash!";
+    const body = [
+      `Hello ${ownerName},`,
+      "",
+      "Congratulations!",
+      "",
+      `We're excited to officially welcome ${businessName} to UrbanDash!`,
+      "",
+      "Your business application has been reviewed and successfully approved. Your subscription payment has also been confirmed, and your business is now officially part of the UrbanDash platform.",
+      "",
+      "You can now start connecting with customers, receiving service requests and growing your business through UrbanDash.",
+      "",
+      "Here's what happens next:",
+      "",
+      "- Your business profile has been approved.",
+      "- Your business can become visible to customers on UrbanDash, subject to your profile and service availability settings.",
+      "- You can access your business dashboard.",
+      "- You can manage your services, bookings and customer interactions directly through the platform.",
+      "",
+      "We're thrilled to have you on board and look forward to helping your business grow.",
+      "",
+      "Welcome to UrbanDash!",
+      "",
+      "Kind regards,",
+      "",
+      "The UrbanDash Team",
+      "https://www.urbandash.app/"
+    ].join("\n");
+
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      recipient
+    )}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
   const loadAllAdminData = async () => {
     if (!isVerifiedAdminUser(adminUser)) {
       setAdminActionNotice({
@@ -1145,6 +1183,19 @@ export function AdminReviewModal({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  {Boolean(prov.email?.trim()) &&
+                                    (payment.state === "paid" || effectiveStatus === "approved") && (
+                                      <a
+                                        href={buildBusinessWelcomeGmailUrl(prov)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Open pre-filled Gmail welcome email to ${prov.email}`}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full liquid-glass-btn text-[11px] font-bold no-underline cursor-pointer"
+                                      >
+                                        <Mail size={12} />
+                                        Email Business
+                                      </a>
+                                    )}
                                   <button
                                     type="button"
                                     onClick={() => setExpandedAdminProviderId(isExpanded ? null : prov.id)}
@@ -1570,6 +1621,18 @@ export function AdminReviewModal({
                                   </div>
 
                                   <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                    {Boolean(prov.email?.trim()) && (
+                                      <a
+                                        href={buildBusinessWelcomeGmailUrl(prov)}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title={`Open pre-filled Gmail welcome email to ${prov.email}`}
+                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full liquid-glass-btn text-[11px] font-bold no-underline cursor-pointer"
+                                      >
+                                        <Mail size={12} />
+                                        Email Business
+                                      </a>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() =>
