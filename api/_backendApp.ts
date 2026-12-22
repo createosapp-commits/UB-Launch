@@ -1089,7 +1089,7 @@ export function createBackendApp(): express.Express {
   // --- API 6: SECURE WHOP WEBHOOK, SUBSCRIPTION VERIFICATION & CANCELLATION ---
   const EXPECTED_WHOP_PLAN_ID = process.env.WHOP_PLAN_ID || "plan_ciPWdvzXBOLnY";
   const WHOP_MONTHLY_PRICE =
-    Number(process.env.WHOP_MONTHLY_PRICE) > 0 ? Number(process.env.WHOP_MONTHLY_PRICE) : 499;
+    Number(process.env.WHOP_MONTHLY_PRICE) > 0 ? Number(process.env.WHOP_MONTHLY_PRICE) : 699;
   const WHOP_MONTHLY_CURRENCY = (process.env.WHOP_MONTHLY_CURRENCY || "ZAR").trim().toUpperCase();
   const WHOP_PLAN_NAME = (process.env.WHOP_PLAN_NAME || "UrbanDash Provider Monthly").trim();
 

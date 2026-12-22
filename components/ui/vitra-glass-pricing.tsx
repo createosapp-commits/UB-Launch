@@ -53,8 +53,8 @@ export const DEFAULT_PLANS: VitraPlan[] = [
   {
     id: "pro-partner",
     name: "Pro Partner Plan",
-    monthly: 499,
-    yearly: 499,
+    monthly: 699,
+    yearly: 699,
     metaLabel: "Billed monthly · Cancel anytime",
     features: [
       "Live business pin & search discovery in your service area",

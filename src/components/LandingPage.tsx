@@ -62,8 +62,8 @@ const PRO_PARTNER_PLAN: VitraPlan[] = [
   {
     id: "pro-partner",
     name: "Pro Partner Plan",
-    monthly: 499,
-    yearly: 499,
+    monthly: 699,
+    yearly: 699,
     metaLabel: "Billed monthly · Cancel anytime",
     features: [
       "Live business pin & search discovery in your service area",
@@ -114,7 +114,7 @@ const PRO_PARTNER_FOLDER_FILES: FolderFile[] = [
     name: "Zero Commission",
     meta: "04",
     headline: "Keep 100% of every job you complete",
-    body: "Zero commission, ever. Track every booking end to end and issue clean EFT invoices displaying your own banking details—so clients pay your business directly under one straightforward R499/m membership.",
+    body: "Zero commission, ever. Track every booking end to end and issue clean EFT invoices displaying your own banking details—so clients pay your business directly under one straightforward R699/m membership.",
   },
 ];
 
