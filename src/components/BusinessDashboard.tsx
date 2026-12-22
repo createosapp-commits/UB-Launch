@@ -1,4 +1,4 @@
-import React, { useState, useEffect, FormEvent } from "react";
+import React, { useState, useEffect, useRef, FormEvent } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Building2,
@@ -78,6 +78,7 @@ import {
   updateBookingStatusInFirestore,
   updateBookingStatusServerValidatedApi,
   saveChatMessageToFirestore,
+  deleteChatMessagesFromFirestore,
   subscribeToFirestoreBookings,
   subscribeToFirestoreChatMessages,
   notifyClientJobDone,
@@ -220,6 +221,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
   const [isSendingPasswordReset, setIsSendingPasswordReset] = useState(false);
   const [accountSecurityMsg, setAccountSecurityMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [confirmDeleteChatBookingId, setConfirmDeleteChatBookingId] = useState<string | null>(null);
+  const deletedMessageIdsRef = useRef<Set<string>>(new Set());
   const deletedChatsStorageKey = `urbandash_biz_deleted_chats_${String(currentBusiness.id || "default").replace(/[^a-zA-Z0-9_-]/g, "_")}`;
   const [deletedChatCutoffs, setDeletedChatCutoffs] = useState<Record<string, number>>(() => {
     const initial = currentBusiness.deletedChatCutoffs && typeof currentBusiness.deletedChatCutoffs === "object"
@@ -271,20 +273,56 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     return 0;
   };
 
-  const handleDeleteBusinessChat = (bookingId: string) => {
+  const handleDeleteBusinessChat = async (bookingId: string) => {
     const channelMsgs = messages.filter((m) => m.bookingId === bookingId);
+    const channelMsgIds = channelMsgs.map((m) => m.id).filter(Boolean);
+    channelMsgIds.forEach((id) => deletedMessageIdsRef.current.add(id));
     const maxMsgMs = channelMsgs.reduce((acc, m) => Math.max(acc, getBizChatMsgMs(m)), 0);
     const cutoffMs = Math.max(Date.now(), maxMsgMs);
     const nextCutoffs = { ...deletedChatCutoffs, [bookingId]: cutoffMs };
     setDeletedChatCutoffs(nextCutoffs);
     setConfirmDeleteChatBookingId(null);
+    setActiveChatBookingId(null);
+
+    // Immediately remove messages for this booking from React state and localStorage cache
+    setMessages((prev) => {
+      const next = prev.filter((m) => m.bookingId !== bookingId && !deletedMessageIdsRef.current.has(m.id));
+      try {
+        localStorage.setItem("service_map_chat_messages", JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+
+    try {
+      const rawCached = localStorage.getItem("service_map_chat_messages");
+      if (rawCached) {
+        const parsed: ChatMessage[] = JSON.parse(rawCached);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter(
+            (m) => m.bookingId !== bookingId && !deletedMessageIdsRef.current.has(m.id)
+          );
+          localStorage.setItem("service_map_chat_messages", JSON.stringify(cleaned));
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+
     try {
       localStorage.setItem(deletedChatsStorageKey, JSON.stringify(nextCutoffs));
     } catch {
       // Ignore storage error
     }
     void saveProviderDeletedChatCutoffs(currentBusiness.id, nextCutoffs);
-    setActiveChatBookingId(null);
+
+    await deleteChatMessagesFromFirestore({
+      role: "business",
+      providerId: currentBusiness.id,
+      bookingIds: [bookingId],
+      messageIds: channelMsgIds
+    }).catch(() => {});
   };
 
   useEffect(() => {
@@ -349,7 +387,10 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
 
         const savedMessages = localStorage.getItem("service_map_chat_messages");
         if (savedMessages) {
-          setMessages(JSON.parse(savedMessages));
+          const parsedMsgs: ChatMessage[] = JSON.parse(savedMessages);
+          if (Array.isArray(parsedMsgs)) {
+            setMessages(parsedMsgs.filter((m) => !deletedMessageIdsRef.current.has(m.id)));
+          }
         }
       } catch (err) {
         console.error("Error loading states: ", err);
@@ -375,20 +416,26 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
     const unsubChat = subscribeToFirestoreChatMessages(
       { role: "business", providerId: currentBusiness.id },
       (firestoreMsgs) => {
-      if (firestoreMsgs && firestoreMsgs.length > 0) {
+        const nowMs = Date.now();
+        const remoteList = Array.isArray(firestoreMsgs)
+          ? firestoreMsgs.filter((m) => !deletedMessageIdsRef.current.has(m.id))
+          : [];
         setMessages((prevLocal) => {
-          const seenIds = new Set(firestoreMsgs.map((m) => m.id));
-          const seenSignatures = new Set(
-            firestoreMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+          const remoteIds = new Set(remoteList.map((m) => m.id));
+          const remoteSignatures = new Set(
+            remoteList.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
           );
-          const merged = [
-            ...firestoreMsgs,
-            ...prevLocal.filter(
-              (m) =>
-                !seenIds.has(m.id) &&
-                !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
-            )
-          ].sort((a, b) => {
+          // Keep only messages belonging to other providers or brand-new unsynced sends (<10s old)
+          const preservedLocal = prevLocal.filter((m) => {
+            if (deletedMessageIdsRef.current.has(m.id)) return false;
+            if (remoteIds.has(m.id)) return false;
+            if (remoteSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)) return false;
+            const belongsToThisBiz = !m.providerId || m.providerId === currentBusiness.id;
+            if (!belongsToThisBiz) return true;
+            const msgMs = getBizChatMsgMs(m);
+            return msgMs > 0 && nowMs - msgMs < 10_000;
+          });
+          const merged = [...remoteList, ...preservedLocal].sort((a, b) => {
             const msA = a.createdAt ? Date.parse(a.createdAt) || 0 : 0;
             const msB = b.createdAt ? Date.parse(b.createdAt) || 0 : 0;
             return msA - msB;
@@ -401,7 +448,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
           return merged;
         });
       }
-    });
+    );
 
     // Subscribe to Firestore + local reviews
     const syncLocalReviews = () => {
@@ -2565,7 +2612,7 @@ export default function BusinessDashboard({ business, onLogout }: BusinessDashbo
                       {confirmDeleteChatBookingId === activeChatBookingId && (
                         <div className="px-4 py-3 bg-red-50 border-b border-red-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
                           <p className="text-[11px] font-bold text-red-900">
-                            Delete this conversation from your inbox? Booking records will remain intact.
+                            Permanently delete this conversation and its messages? Booking records will remain intact.
                           </p>
                           <div className="flex items-center gap-2">
                             <button

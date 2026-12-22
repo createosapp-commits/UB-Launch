@@ -357,7 +357,11 @@ service cloud.firestore {
           get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.clientId == incoming().clientId
         )
       );
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (
+        isChatMessageParticipant(existing()) ||
+        ('clientId' in existing() && isGuestBookingClientId(existing().clientId))
+      );
     }
 
     function isValidMessage(data) {

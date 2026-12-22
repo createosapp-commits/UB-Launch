@@ -72,6 +72,7 @@ import {
   subscribeToFirestoreBookings,
   subscribeToFirestoreChatMessages,
   saveChatMessageToFirestore,
+  deleteChatMessagesFromFirestore,
   saveClientProfile,
   saveClientDeletedConversations,
   getClientProfile,
@@ -449,6 +450,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   const [chatBookingId, setChatBookingId] = useState<string | null>(null);
   const [activeChatProviderKey, setActiveChatProviderKey] = useState<string | null>(null);
   const [deletedConversations, setDeletedConversations] = useState<Record<string, number>>({});
+  const deletedMessageIdsRef = useRef<Set<string>>(new Set());
   const [confirmDeleteProviderKey, setConfirmDeleteProviderKey] = useState<string | null>(null);
   const [clientChatInput, setClientChatInput] = useState("");
   const [clientChatError, setClientChatError] = useState("");
@@ -1392,28 +1394,32 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
         bookingIds: guestBookingIds
       },
       (remoteMsgs) => {
-        if (remoteMsgs && remoteMsgs.length > 0) {
-          setChatMessages((prevLocal) => {
-            const seenIds = new Set(remoteMsgs.map((m) => m.id));
-            const seenSignatures = new Set(
-              remoteMsgs.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
-            );
-            const merged = [
-              ...remoteMsgs,
-              ...prevLocal.filter(
-                (m) =>
-                  !seenIds.has(m.id) &&
-                  !seenSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
-              )
-            ].sort((a, b) => getChatMsgMs(a) - getChatMsgMs(b));
-            try {
-              localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
-            } catch {
-              // Ignore local cache quota issues
-            }
-            return merged;
+        const nowMs = Date.now();
+        const remoteList = Array.isArray(remoteMsgs)
+          ? remoteMsgs.filter((m) => !deletedMessageIdsRef.current.has(m.id))
+          : [];
+        setChatMessages((prevLocal) => {
+          const remoteIds = new Set(remoteList.map((m) => m.id));
+          const remoteSignatures = new Set(
+            remoteList.map((m) => `${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)
+          );
+          const preservedLocal = prevLocal.filter((m) => {
+            if (deletedMessageIdsRef.current.has(m.id)) return false;
+            if (remoteIds.has(m.id)) return false;
+            if (remoteSignatures.has(`${m.bookingId}|${m.sender}|${m.createdAt || ""}|${m.text}`)) return false;
+            const msgMs = getChatMsgMs(m);
+            return msgMs > 0 && nowMs - msgMs < 10_000;
           });
-        }
+          const merged = [...remoteList, ...preservedLocal].sort(
+            (a, b) => getChatMsgMs(a) - getChatMsgMs(b)
+          );
+          try {
+            localStorage.setItem("service_map_chat_messages", JSON.stringify(merged));
+          } catch {
+            // Ignore local cache quota issues
+          }
+          return merged;
+        });
       }
     );
 
@@ -2648,12 +2654,28 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setChatModelOpen(true);
   };
 
-  const handleDeleteBusinessConversation = (providerKey: string) => {
+  const handleDeleteBusinessConversation = async (providerKey: string) => {
     const targetConv = businessConversations.find((c) => c.providerKey === providerKey);
-    const maxMsgMs = (targetConv?.visibleMessages || []).reduce(
-      (acc, m) => Math.max(acc, getChatMsgMs(m)),
-      0
-    );
+    const bookingIds = (targetConv?.bookings || []).map((b) => b.id).filter(Boolean);
+    const bookingIdSet = new Set(bookingIds);
+    const userEmailLower = String(currentUser?.email || "").trim().toLowerCase();
+    const userUid = String(currentUser?.uid || "").trim();
+
+    const matchesTargetConv = (m: ChatMessage): boolean => {
+      if (bookingIdSet.has(m.bookingId)) return true;
+      if (targetConv?.providerId && m.providerId === targetConv.providerId) {
+        if (!m.clientId) return true;
+        if (userUid && m.clientId === userUid) return true;
+        if (userEmailLower && m.clientId.toLowerCase() === userEmailLower) return true;
+      }
+      return false;
+    };
+
+    const msgsToDelete = chatMessages.filter(matchesTargetConv);
+    const msgIdsToDelete = msgsToDelete.map((m) => m.id).filter(Boolean);
+    msgIdsToDelete.forEach((id) => deletedMessageIdsRef.current.add(id));
+
+    const maxMsgMs = msgsToDelete.reduce((acc, m) => Math.max(acc, getChatMsgMs(m)), 0);
     const cutoffMs = Math.max(Date.now(), maxMsgMs);
     const nextDeleted = {
       ...deletedConversations,
@@ -2661,6 +2683,33 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     };
     setDeletedConversations(nextDeleted);
     setConfirmDeleteProviderKey(null);
+
+    // Immediately remove conversation messages from React state and localStorage cache
+    setChatMessages((prev) => {
+      const next = prev.filter((m) => !matchesTargetConv(m) && !deletedMessageIdsRef.current.has(m.id));
+      try {
+        localStorage.setItem("service_map_chat_messages", JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+
+    try {
+      const rawCached = localStorage.getItem("service_map_chat_messages");
+      if (rawCached) {
+        const parsed: ChatMessage[] = JSON.parse(rawCached);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed.filter(
+            (m) => !matchesTargetConv(m) && !deletedMessageIdsRef.current.has(m.id)
+          );
+          localStorage.setItem("service_map_chat_messages", JSON.stringify(cleaned));
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+
     try {
       localStorage.setItem(getDeletedConversationsStorageKey(currentUser), JSON.stringify(nextDeleted));
     } catch {
@@ -2688,6 +2737,21 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       setChatBookingId(null);
       setChatModelOpen(false);
     }
+
+    const guestClientId =
+      currentUser?.authProvider === "guest" &&
+      typeof currentUser?.uid === "string" &&
+      currentUser.uid.startsWith("guest-")
+        ? currentUser.uid
+        : undefined;
+
+    await deleteChatMessagesFromFirestore({
+      role: "customer",
+      providerId: targetConv?.providerId,
+      clientId: currentUser?.uid || guestClientId,
+      bookingIds,
+      messageIds: msgIdsToDelete
+    }).catch(() => {});
   };
 
   const localizedProviders = useMemo(() => {
@@ -6917,7 +6981,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 {confirmDeleteProviderKey && activeConversation?.providerKey === confirmDeleteProviderKey && (
                   <div className="mb-3 p-3 rounded-2xl bg-red-50/75 backdrop-blur-md border border-red-200/80 text-left space-y-2 shrink-0">
                     <p className="text-[11px] font-bold text-red-900 leading-snug">
-                      Delete conversation with {activeConversation.providerName}? Other business conversations and your booking history will not be affected.
+                      Permanently delete this conversation and its messages with {activeConversation.providerName}? Other business conversations and your booking history will not be affected.
                     </p>
                     <div className="flex items-center gap-2">
                       <button

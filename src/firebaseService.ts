@@ -6,6 +6,7 @@ import {
   getDocs, 
   updateDoc, 
   deleteDoc, 
+  writeBatch,
   onSnapshot, 
   query, 
   orderBy,
@@ -3979,6 +3980,102 @@ export async function saveChatMessageToFirestore(msg: {
     handleFirestoreError(error, OperationType.CREATE, path);
     return false;
   }
+}
+
+/**
+ * Permanently deletes chat messages from Firestore for a booking or provider conversation.
+ * Uses rule-compatible queries plus explicit known message IDs and falls back to per-doc delete
+ * if a batch encounters an error so accessible messages are still removed.
+ */
+export async function deleteChatMessagesFromFirestore(params: {
+  role: "admin" | "customer" | "business";
+  bookingIds?: string[];
+  providerId?: string;
+  clientId?: string;
+  messageIds?: string[];
+}): Promise<{ deletedCount: number; failedCount: number }> {
+  const fbUser = await ensureFirebaseAuth().catch(() => null);
+  const bookingIdSet = new Set(
+    (params.bookingIds || [])
+      .map((id) => String(id || "").trim())
+      .filter(Boolean)
+  );
+  const targetProviderId = String(params.providerId || "").trim();
+  const safeIdSet = new Set<string>();
+
+  for (const rawId of params.messageIds || []) {
+    const cleanId = String(rawId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 128);
+    if (cleanId) safeIdSet.add(cleanId);
+  }
+
+  try {
+    const colRef = collection(db, "chat_messages");
+    const snapshots: any[] = [];
+
+    if (params.role === "admin" || isVerifiedAdminUser(fbUser)) {
+      for (const bId of Array.from(bookingIdSet).slice(0, 20)) {
+        const q = query(colRef, where("bookingId", "==", bId), limit(500));
+        snapshots.push(await getDocs(q).catch(() => null));
+      }
+    } else if (params.role === "business" && targetProviderId && fbUser && !fbUser.isAnonymous) {
+      const q = query(colRef, where("providerId", "==", targetProviderId), limit(500));
+      snapshots.push(await getDocs(q).catch(() => null));
+    } else if (fbUser && !fbUser.isAnonymous) {
+      const q = query(colRef, where("clientId", "==", fbUser.uid), limit(500));
+      snapshots.push(await getDocs(q).catch(() => null));
+    } else if (params.clientId && /^guest-[a-zA-Z0-9_-]{8,64}$/.test(params.clientId)) {
+      const q = query(colRef, where("clientId", "==", params.clientId), limit(500));
+      snapshots.push(await getDocs(q).catch(() => null));
+    }
+
+    for (const snap of snapshots) {
+      if (!snap || !snap.docs) continue;
+      for (const d of snap.docs) {
+        const data = d.data() || {};
+        const docBookingId = String(data.bookingId || "").trim();
+        const docProviderId = String(data.providerId || "").trim();
+        const matchesBooking = bookingIdSet.size > 0 && bookingIdSet.has(docBookingId);
+        const matchesProvider =
+          params.role === "customer" && Boolean(targetProviderId) && docProviderId === targetProviderId;
+        if (matchesBooking || matchesProvider) {
+          safeIdSet.add(d.id);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("Error querying chat messages for deletion:", err);
+  }
+
+  const allIds = Array.from(safeIdSet);
+  if (allIds.length === 0) {
+    return { deletedCount: 0, failedCount: 0 };
+  }
+
+  let deletedCount = 0;
+  let failedCount = 0;
+
+  for (let i = 0; i < allIds.length; i += 400) {
+    const chunk = allIds.slice(i, i + 400);
+    try {
+      const batch = writeBatch(db);
+      for (const id of chunk) {
+        batch.delete(doc(db, "chat_messages", id));
+      }
+      await batch.commit();
+      deletedCount += chunk.length;
+    } catch (batchErr) {
+      console.warn("Batch chat delete fell back to individual deletes:", batchErr);
+      const results = await Promise.allSettled(
+        chunk.map((id) => deleteDoc(doc(db, "chat_messages", id)))
+      );
+      for (const res of results) {
+        if (res.status === "fulfilled") deletedCount += 1;
+        else failedCount += 1;
+      }
+    }
+  }
+
+  return { deletedCount, failedCount };
 }
 
 export interface ChatMessagesQueryScope {
