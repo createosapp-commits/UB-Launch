@@ -1448,6 +1448,35 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
   const [showBookingAuthModal, setShowBookingAuthModal] = useState(false);
   const [isSigningUp, setIsSigningUp] = useState(false);
   const [registrationSuccessAlert, setRegistrationSuccessAlert] = useState<string | null>(null);
+  const [showLoggedInPopup, setShowLoggedInPopup] = useState(false);
+  const loggedInPopupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerLoggedInPopup = () => {
+    setShowLoggedInPopup(true);
+    if (loggedInPopupTimerRef.current) {
+      clearTimeout(loggedInPopupTimerRef.current);
+    }
+    loggedInPopupTimerRef.current = setTimeout(() => {
+      setShowLoggedInPopup(false);
+      loggedInPopupTimerRef.current = null;
+    }, 4000);
+  };
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("urbandash_show_logged_in_popup") === "1") {
+        sessionStorage.removeItem("urbandash_show_logged_in_popup");
+        triggerLoggedInPopup();
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return () => {
+      if (loggedInPopupTimerRef.current) {
+        clearTimeout(loggedInPopupTimerRef.current);
+      }
+    };
+  }, []);
 
   const getStoredClientAccounts = (): any[] => {
     try {
@@ -1982,8 +2011,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       }
 
       setAuthError("");
-      setRegistrationSuccessAlert(`Signed in with Google as ${displayName}`);
-      setTimeout(() => setRegistrationSuccessAlert(null), 4000);
+      triggerLoggedInPopup();
       setIsSigningUp(false);
 
       if (triggerBookingAfter) {
@@ -2130,8 +2158,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
       setPendingGooglePassword("");
       setPendingGooglePhone("");
       setAuthError("");
-      setRegistrationSuccessAlert(`Account created with Google & password for ${displayName}`);
-      setTimeout(() => setRegistrationSuccessAlert(null), 4000);
+      triggerLoggedInPopup();
       setIsSigningUp(false);
 
       if (triggerBookingAfter) {
@@ -2240,8 +2267,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setIsSigningUp(false);
     setManualPassword("");
     setAuthError("");
-    setRegistrationSuccessAlert(`Welcome to Urban Dash, ${cleanName}`);
-    setTimeout(() => setRegistrationSuccessAlert(null), 4000);
+    triggerLoggedInPopup();
 
     if (triggerBookingAfter) {
       setShowBookingAuthModal(false);
@@ -2338,8 +2364,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
     setIsSigningUp(false);
     setManualPassword("");
     setAuthError("");
-    setRegistrationSuccessAlert(`Signed back in as ${matchedUser.name}`);
-    setTimeout(() => setRegistrationSuccessAlert(null), 4000);
+    triggerLoggedInPopup();
 
     if (triggerBookingAfter) {
       setShowBookingAuthModal(false);
@@ -4042,7 +4067,7 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
                 <CheckCircle2 size={16} className="stroke-[2.5]" />
               </div>
               <div className="flex-1 min-w-0 text-left">
-                <h4 className="text-[11px] font-black text-black uppercase tracking-wider">Operational Success</h4>
+                <h4 className="text-[11px] font-black text-black uppercase tracking-wider">Review Submitted</h4>
                 <p className="text-[11px] font-semibold text-black/70 leading-normal mt-0.5">
                   {registrationSuccessAlert}
                 </p>
@@ -4843,6 +4868,31 @@ export default function ServiceMapPage({ initialSearchQuery = "", onBackToHome }
             <Navigation size={16} className={`text-black text-center rotate-45 transform -translate-x-0.5 translate-y-0.5 md:w-[20px] md:h-[20px] ${isLocatingGps ? "animate-pulse opacity-60" : ""}`} />
           </GlassButton>
         </div>
+
+        {/* Logged In Glass Popup underneath the search bar (matches Book a Service button design) */}
+        <AnimatePresence>
+          {showLoggedInPopup && (
+            <motion.div
+              initial={{ opacity: 0, y: -8, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="mt-2.5 flex justify-center pointer-events-auto"
+              role="status"
+              aria-live="polite"
+            >
+              <GlassButton
+                type="button"
+                size="sm"
+                onClick={() => setShowLoggedInPopup(false)}
+                className="rounded-full px-6 text-[10px] font-black uppercase tracking-widest text-[#1A1830] border-none cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <CheckCircle2 size={13} className="text-emerald-600 shrink-0" />
+                <span>Logged in</span>
+              </GlassButton>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Live Problem-to-Service Match Preview */}
         {showProblemSuggestions && problemSearchResult?.recognized && problemSearchResult.primaryCategory && (

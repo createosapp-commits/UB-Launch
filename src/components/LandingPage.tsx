@@ -394,6 +394,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
       await syncGoogleClientSession(user, true);
       setPendingGoogleCustomer(null);
       setIsGoogleAuthOpen(false);
+      try { sessionStorage.setItem("urbandash_show_logged_in_popup", "1"); } catch {}
       onNavigateToBooking();
       return;
     }
@@ -503,6 +504,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     setPendingGooglePassword("");
     setPendingGooglePhone("");
     setIsGoogleAuthOpen(false);
+    try { sessionStorage.setItem("urbandash_show_logged_in_popup", "1"); } catch {}
     onNavigateToBooking();
   };
 
@@ -595,6 +597,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     setIsGoogleLoading(false);
     setCustomerManualPassword("");
     setIsGoogleAuthOpen(false);
+    try { sessionStorage.setItem("urbandash_show_logged_in_popup", "1"); } catch {}
     onNavigateToBooking();
   };
 
@@ -687,6 +690,7 @@ export default function LandingPage({ onNavigateToBooking, onBusinessLoginSucces
     setIsGoogleLoading(false);
     setCustomerManualPassword("");
     setIsGoogleAuthOpen(false);
+    try { sessionStorage.setItem("urbandash_show_logged_in_popup", "1"); } catch {}
     onNavigateToBooking();
   };
 
